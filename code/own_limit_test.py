@@ -236,7 +236,7 @@ t_mkt, _, _ = checks.check(checks.Link(FakeGW({}, [])), {"place": [{"symbol": "Z
 check("check: an order with no price is named, not counted", t_mkt.split("\n")[-1].endswith(
     "1 order could not be priced and is not counted.") and "open or add $0 " in t_mkt.split("\n")[-1], t_mkt.split("\n")[-1])
 
-plain = {k: v for k, v in CTX.items() if k not in ("own_limit", "gross", "sleeve")}
+plain = {k: v for k, v in CTX.items() if k not in ("own_limit", "gross")}   # the sleeve stays (3 Dec: its ledger position)
 t_plain, _, _ = checks.check(checks.Link(FakeGW({"QQQ": -200, "XLV": 400}, RESTING)), {"place": PLACE}, plain, now=NOW)
 check("check without the term: the answer as before", t_plain == "\n".join(text.split("\n")[:-1]) and "exposure limit" not in t_plain)
 
@@ -541,10 +541,19 @@ def old_module(name):
 
 
 T0, C0 = old_module("trader"), old_module("checks")
+
+# 30 Nov 2026 (the Researcher): both market-table legends say an ETF's beta is not shrunk. The one change to the system
+# text since the reference commit: the old text must hold the old legend exactly once, and nothing else may differ.
+BETA_OLD = "beta = 60-session beta to SPY, shrunk one third toward 1"
+BETA_NEW = "beta = 60-session beta to SPY (a stock's is shrunk one third toward 1; an ETF's is not)"
+
+
+def legend(s):
+    return s.replace(BETA_OLD, BETA_NEW) if isinstance(s, str) and s.count(BETA_OLD) == 1 else None
 combos = [dict(ml=ml, news=nw, kelly=k, max_gross=mg, ml_tool=t) for ml in (False, True) for nw in (False, True)
           for k in (False, True) for mg in (2.0, None, 1.5) for t in (None, "ML4")]
-check("as before: the system text without the term, against 7fa16b14 (48 combinations)",
-      all(trader.live_system(90000, "2026-11-18", **c) == T0.live_system(90000, "2026-11-18", **c) for c in combos))
+check("as before: the system text without the term, against 7fa16b14, the beta legend aside (48 combinations)",
+      all(trader.live_system(90000, "2026-11-18", **c) == legend(T0.live_system(90000, "2026-11-18", **c)) for c in combos))
 recs = sorted(Path(ROOT / "runs" / "live" / "2026-11-17").glob("*-1530.json"))[:10]
 same = []
 for p in recs:
@@ -555,7 +564,26 @@ for p in recs:
 check(f"as before: the state without the term, against 7fa16b14 ({len(same)} renders of Tue 15:30's records)",
       same and all(same), same)
 t_old, _, _ = C0.check(C0.Link(FakeGW({"QQQ": -200, "XLV": 400}, RESTING)), {"place": PLACE}, plain, now=NOW)
-check("as before: the check's answer without the term, against 7fa16b14", t_old == t_plain, (t_old[-300:], t_plain[-300:]))
+# 3 Dec: the sleeve sentences take the ledger's position at the check (this file's fake fills leave cand2 flat), and a
+# close_only order says whether that position covers it. With the ledger read as the state's positions, every other line
+# is 7fa16b14's, and the result gains the head line after its first.
+_book_real = paper.book
+paper.book = lambda sleeve, px=None: {"cash": 0.0, "positions": {p["symbol"]: {"quantity": p["quantity"], "avg_cost": 1.0}
+                                                                 for p in ST2["positions"]}}
+try:
+    t_st, _, _ = checks.check(checks.Link(FakeGW({"QQQ": -200, "XLV": 400}, RESTING)), {"place": PLACE}, plain, now=NOW)
+finally:
+    paper.book = _book_real
+_co_n = {f"{k}. " for k, o in enumerate(PLACE, 1) if o.get("close_only")}
+# a close_only line keeps everything but its sleeve sentence: the part before "Your sleeve hold" and from " Account:" on
+_cut = lambda ln: (ln[:ln.index("Your sleeve hold")] + ln[ln.index(" Account:"):]
+                   if any(ln.startswith(n) for n in _co_n) else ln)
+_lines = lambda t: [_cut(ln) for ln in t.split("\n") if ln != checks.HEAD_POSITION]
+check("as before: the check's answer without the term, against 7fa16b14, but for 3 Dec's head line and close_only "
+      "sentences (on the ledger read as the state's positions)",
+      _co_n and _lines(t_old) == _lines(t_st) and t_st.split("\n")[1] == checks.HEAD_POSITION
+      and all("close_only, and your position" in ln for ln in t_st.split("\n") if any(ln.startswith(n) for n in _co_n)),
+      (t_old[-300:], t_st[-300:]))
 
 # the look's context: a check's answer cut to fit keeps the sleeve's own line
 import agent  # noqa: E402
@@ -685,8 +713,9 @@ check("19 Nov: over the limit, nothing is added either (the over form and the po
                                                                own_limit=trader.look_limit(3.0)))
 ctx_thu = checks.context(ST2, {}, {"QQQ": 650.0, "XLV": 185.0, "SPY": 700.0, "NVDA": 150.0}, 10, 8, sleeve="cand2",
                          own_limit=trader.look_limit(3.0))
-check("19 Nov: the check's context carries no limit, so the answer has no own-limit line and the estimate no allowance",
-      "own_limit" not in ctx_thu and "gross" not in ctx_thu and "sleeve" not in ctx_thu)
+check("19 Nov: the check's context carries no limit, so the answer has no own-limit line and the estimate no allowance "
+      "(from 3 Dec it carries the sleeve's name, for the ledger position of the sleeve sentences)",
+      "own_limit" not in ctx_thu and "gross" not in ctx_thu and ctx_thu.get("sleeve") == "cand2")
 ST_M = dict(ST2, positions=ST2["positions"] + [{"symbol": "ABC", "quantity": 5, "close": 12.5}])
 PX = {"QQQ": 650.0, "XLV": 185.0, "SPY": 700.0, "NVDA": 150.0}
 ctx_mk = checks.context(ST_M, {}, PX, 10, 8, sleeve="cand2", own_limit=trader.look_limit(3.0), marks=True)

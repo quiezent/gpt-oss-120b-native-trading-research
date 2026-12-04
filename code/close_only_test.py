@@ -160,6 +160,21 @@ notes = world(gw).act({"place": [STP(150, close_only=True), STP(5, sym="MU")], "
 check("fills that cannot be read: the close_only order is not sent (its condition can't be held); the plain order is",
       [p["symbol"] for p in gw.placed] == ["MU"] and any("your fills could not be read" in n for n in notes), notes)
 
+
+class GWNoOrders(GW):
+    def orders(self):
+        raise RuntimeError("504 not connected")
+
+
+gw = fresh()
+world(gw).act({"place": [STP(10, close_only=True)], "cancel": []})   # a close_only order on record, so act reads the orders
+gw.placed.clear()
+gw.__class__ = GWNoOrders
+notes = world(gw).act({"place": [STP(50, close_only=True)], "cancel": []})
+check("v1: the orders read failing keeps v1's note words (3 Dec: the new words are v2's only)",
+      not gw.placed and any("(close_only) not sent: your open orders could not be read to check it (RuntimeError: 504" in n
+                            for n in notes), notes)
+
 # ================================================================ the check at each look (paper.close_only_excess)
 gw = fresh()
 world(gw).act({"place": [STP(100, close_only=True)], "cancel": []})

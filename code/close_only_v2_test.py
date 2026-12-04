@@ -1413,5 +1413,79 @@ for flag in ("1", "0"):
 check("words: switch on, text B's form and Fable's submit carry CLOSE_DESC_V2; off, CLOSE_DESC_V1 as on 17-19 Nov",
       res == [[True, True, True], [False, True, True]], res)
 
+# (N) act's three notes on v2.1 (the Researcher's words, WORDS_FINAL of 1 Dec 2026, for Thu 3 Dec); v1 keeps its own
+class GWn(GW):
+    """orders() fails on the calls listed (1-based), executions() on the next fail_execs calls."""
+    def __init__(self):
+        super().__init__()
+        self.order_calls, self.fail_on, self.fail_execs = 0, set(), 0
+
+    def orders(self):
+        self.order_calls += 1
+        if self.order_calls in self.fail_on:
+            raise RuntimeError("504 not connected")
+        return super().orders()
+
+    def executions(self, days=7):
+        if self.fail_execs:
+            self.fail_execs -= 1
+            raise TimeoutError("executions timed out")
+        return super().executions(days)
+
+
+gw = fresh(-20)
+gw.__class__ = GWn
+gw.order_calls, gw.fail_on, gw.fail_execs = 0, {1}, 0
+n1 = world(gw).act({"place": [O("BUY", 5, "STP", stop=120.0)], "cancel": []})
+check("(N1) the orders read at act's start failed: 'not sent: your orders could not be read to check it (...)'",
+      any(x.startswith("BUY 5 X STP (close_only) not sent: your orders could not be read to check it (RuntimeError: 504")
+          for x in n1), n1)
+notes_now()
+gw = fresh(-20)
+gw.__class__ = GWn
+gw.order_calls, gw.fail_on, gw.fail_execs = 0, set(), 0
+world(gw).act({"place": [O("SELL", 5, "LMT", tif="DAY", co_=False)], "cancel": []})     # an entry (adds to the short)
+ent = ref_of(gw, "SELL", "LMT")
+notes_now()
+gw.fail_execs = 1                                          # the fill sync at act's start fails
+n2 = world(gw).act({"place": [O("BUY", 100, "STP")], "cancel": []})
+check("(N2) the fill sync at act's start failed: held for the broker's entry (unread stays False), the reads' clause",
+      any(x.startswith("BUY 100 X STP (close_only) held as") and f"it waits for {ent} SELL 5 X LMT" in x and x.endswith(NOTE_CLAUSE)
+          for x in n2), n2)
+notes_now()
+gw = fresh(-20)
+gw.__class__ = GWn
+gw.order_calls, gw.fail_on, gw.fail_execs = 0, {2}, 0      # the 2-second re-read after the entry was sent fails
+n3 = world(gw).act({"place": [O("SELL", 5, "LMT", tif="DAY", co_=False), O("BUY", 100, "STP")], "cancel": []})
+check("(N3) the 2-second re-read failed: 'not sent: your orders, fills and position could not all be re-read, so it could "
+      "not be checked (...)'", any(x.startswith("BUY 100 X STP (close_only) not sent: your orders, fills and position could not "
+                                                "all be re-read, so it could not be checked (RuntimeError: 504") for x in n3), n3)
+notes_now()
+
+gw = fresh(-20)
+gw.__class__ = GWn
+gw.order_calls, gw.fail_on, gw.fail_execs = 0, set(), 1
+n4 = world(gw).act({"place": [O("BUY", 5, "STP", stop=120.0)], "cancel": []})
+check("(N4) the fill sync failed, no entry: 'not sent: your fills could not be brought up to date to check it (...)'",
+      any(x.startswith("BUY 5 X STP (close_only) not sent: your fills could not be brought up to date to check it (TimeoutError")
+          for x in n4), n4)
+notes_now()
+gw = fresh(-20)
+gw.__class__ = GWn
+gw.order_calls, gw.fail_on, gw.fail_execs = 0, set(), 0
+world(gw).act({"place": [O("SELL", 5, "LMT", tif="DAY", co_=False)], "cancel": []})
+ent = ref_of(gw, "SELL", "LMT")
+notes_now()
+w5 = world(gw)                                             # one world for two acts: the unread flag must not carry over
+gw.fail_on = {gw.order_calls + 1}
+w5.act({"place": [O("BUY", 3, "STP", stop=120.0)], "cancel": []})                      # its orders read fails
+notes_now()
+gw.fail_execs = 1                                          # the next act: orders read fine, the fill sync fails
+n5 = w5.act({"place": [O("BUY", 100, "STP")], "cancel": []})
+check("(N5) the unread flag is reset at each act: after an act whose orders read failed, a sync failure holds for the "
+      "broker's entry", any(x.startswith("BUY 100 X STP (close_only) held as") and f"it waits for {ent} SELL 5 X LMT" in x
+                            for x in n5), n5)
+notes_now()
+
 print(f"{sum(ok)} of {len(ok)} checks passed" if not all(ok) else "ALL OK")
 sys.exit(0 if all(ok) else 1)

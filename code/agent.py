@@ -89,6 +89,8 @@ EST_OWN_LIMIT = 150     # + a check's exposure-limit line (own_limit.check_block
 OWN_LIMIT_HEADS = ("Your sleeve, by your own exposure limit", "Your sleeve's value is not positive, so it has no room")
 CUT_LINE = "(result cut: context nearly full)"
 CLAUDE_TIMEOUT = 1200
+BOOK_LOG = "forecast5.log"      # ML5 (30 Nov): the MCP process's forecast5.LOG lines, in the look's workdir (not research.jsonl,
+                                # whose every line must be JSON: claude_look reads it back as the trace)
 
 
 # ---------------------------------------------------------------- gpt-oss (Tinker)
@@ -287,8 +289,9 @@ def _fit_text(name, body, left, counter=None):
 
 def gptoss_look(sc, gw, system, state_text, current_date, research_specs, effort, seed=None, renew=None, ml_tool=None,
                 lock=None, submit_tool=None, sleeve_value=None, look=None, checker=None, forced_reasoning=None,
-                forced_mode=None, final_line=None, max_calls=None, context=None):
-    """lock: held around each research call (live.py runs the gpt-oss sleeves side by side on one client-10
+                forced_mode=None, final_line=None, max_calls=None, context=None, book=None):
+    """book: ML5's book for the forecast tool's book line (live.book_for), passed to tools.run with each research call;
+    None for every other version. lock: held around each research call (live.py runs the gpt-oss sleeves side by side on one client-10
     connection, and the tool modules keep caches); None runs them as before. submit_tool: the sleeve's submit form (None:
     trader.TOOL_LIVE, text B's; live.py gives the text-A control trader.TOOL_LIVE_PROBS). sleeve_value and look go to
     tools.run for the forecast tool (its sleeve% base, and a key for this look so its legend prints once). checker: text B's
@@ -372,9 +375,9 @@ def gptoss_look(sc, gw, system, state_text, current_date, research_specs, effort
     final = FINAL_LINE if final_line is None else bool(final_line)
     held = lock if lock is not None else contextlib.nullcontext()
     r = GptOssRenderer(trader.tokenizer(), use_system_prompt=True, reasoning_effort=effort, current_date=current_date)
-    specs = research_specs + ([checks.CHECK_SPEC] if checker else []) + [submit_tool or trader.TOOL_LIVE]
+    specs = research_specs + ([checks.spec_for(submit_tool)] if checker else []) + [submit_tool or trader.TOOL_LIVE]
     names = {s["name"] for s in specs}
-    msgs = r.create_conversation_prefix_with_tools(harmony_specs(specs), system)
+    msgs =r.create_conversation_prefix_with_tools(harmony_specs(specs), system)
     msgs.append({"role": "user", "content": state_text})
     prompt = list(r.build_generation_prompt(msgs).to_ints())
     trace, calls, sampled, prefill, bad, force, told, checked, tries, past = [], 0, 0, 0, 0, [], False, 0, 0, 0
@@ -535,7 +538,8 @@ def gptoss_look(sc, gw, system, state_text, current_date, research_specs, effort
         else:                             # the count: week 2, 135 of 276 gpt-oss looks reached the cap, never told it
             calls += 1
             with held:
-                out = tools.run(gw, name, val, ml_tool=ml_tool, sleeve_value=sleeve_value, look=look)
+                out = tools.run(gw, name, val, ml_tool=ml_tool, sleeve_value=sleeve_value, look=look,
+                                **({"book": book} if book is not None else {}))   # ML5 only: other calls as before
             res_toks, out = _fit_text(name, out, left, f"(research call {calls} of {limit})")   # cut to fit, count kept
         trace.append({"step": step, "tool": name, "args": val, "result": out, "tokens": len(seq.tokens), "said": said})
         prompt = prompt + toks[:-1] + [trader.CALL] + res_toks   # a call that ended in <|return|> reads as a call from here on
@@ -568,7 +572,8 @@ def _num_env(x):
 
 
 def claude_look(model, system, state_text, research_specs, workdir, effort, timeout=CLAUDE_TIMEOUT, client="trader-mcp-a",
-                ml_tool=None, max_gross=2.0, sleeve_value=None, text="B", check_ctx=None, max_calls=None):
+                ml_tool=None, max_gross=2.0, sleeve_value=None, text="B", check_ctx=None, max_calls=None, outside_hours=False,
+                book=None):
     """Run one look with the Claude CLI at reasoning effort low|medium|high|xhigh|max. The MCP server researches on
     the research client named by `client` (trader-mcp-a to -d = 12 to 15), so the caller may hold client 10. ml_tool: the
     sleeve's forecast tool version (ml_tools.py). max_gross: the sleeve's gross-exposure term (trader.max_gross_of), which
@@ -578,18 +583,23 @@ def claude_look(model, system, state_text, research_specs, workdir, effort, time
     on its own research client); None offers no such tool. max_calls: the sleeve's research-call limit (trader.max_calls_of;
     None: tools.MAX_CALLS, 12), named in the system prompt ("at most N calls") and counted to by the MCP server
     (TRADER_MAX_CALLS); anything but a whole number from 1 to tools.MAX_CALLS_TOP raises before the CLI starts. A submit
-    made before the CLI times out still counts."""
+    made before the CLI times out still counts. book: ML5's book (live.book_for); the MCP process reads it from book.json
+    in the workdir (TRADER_BOOK_FILE, empty without one: a list of positions does not travel in an environment variable),
+    and the tool's lost-line notes go to forecast5.log there (BOOK_LOG), which live.py copies to live.log."""
     limit = tools.MAX_CALLS if max_calls is None else max_calls
     if not (isinstance(limit, int) and not isinstance(limit, bool) and 1 <= limit <= tools.MAX_CALLS_TOP):
         raise ValueError(f"max_calls {max_calls!r}: a whole number from 1 to {tools.MAX_CALLS_TOP}")
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
     submit_file, log_file, check_file = workdir / "submit.json", workdir / "research.jsonl", workdir / "check.json"
-    for f in (submit_file, log_file, check_file):
+    book_file = workdir / "book.json"
+    for f in (submit_file, log_file, check_file, book_file, workdir / BOOK_LOG):
         if f.exists():
             f.unlink()
     if check_ctx is not None:
         check_file.write_text(json.dumps(check_ctx), encoding="utf-8")
+    if book is not None:
+        book_file.write_text(json.dumps(book), encoding="utf-8")
     have = {s["name"] for s in research_specs}
     env = dict(os.environ, TRADER_SUBMIT_FILE=str(submit_file), TRADER_LOG_FILE=str(log_file),
                TRADER_HAS_NEWS="1" if "news" in have else "0", TRADER_HAS_SCANNER="1" if "scanner" in have else "0",
@@ -598,8 +608,10 @@ def claude_look(model, system, state_text, research_specs, workdir, effort, time
                TRADER_MAX_GROSS="none" if max_gross is None else f"{max_gross:g}",
                TRADER_SLEEVE_VALUE=_num_env(sleeve_value), TRADER_TEXT=str(text),
                TRADER_HAS_CHECK="1" if check_ctx is not None else "0", TRADER_CHECK_FILE=str(check_file) if check_ctx is not None else "",
-               TRADER_MAX_CALLS=str(limit),
+               TRADER_MAX_CALLS=str(limit), TRADER_BOOK_FILE=str(book_file) if book is not None else "",   # ML5 (30 Nov)
                TRADER_CLOSE_ONLY_V2="1" if tools.co.V2 else "0",   # the loop's own rule, for the tool server's words
+               TRADER_CHECK_QUOTES="1" if checks.QUOTE_WORDS else "0",   # Thu 3 Dec: the loop's check-price switch
+               TRADER_OUTSIDE_HOURS="1" if outside_hours else "0",   # Week 8: the submit form's outside_hours field
 
                # the CLI cuts every MCP tool description to 4,096 characters by default; the forecast tool's runs to
                # about 13,000 (ML3), so Claude ML looks saw only its first 4,096 from week 2 to week 4 (review, 9 Nov)
@@ -609,7 +621,8 @@ def claude_look(model, system, state_text, research_specs, workdir, effort, time
                                      ("TRADER_SUBMIT_FILE", "TRADER_LOG_FILE", "TRADER_HAS_NEWS", "TRADER_HAS_SCANNER",
                                       "TRADER_HAS_STATS", "TRADER_HAS_FORECAST", "TRADER_MCP_CLIENT", "TRADER_ML_TOOL",
                                       "TRADER_MAX_GROSS", "TRADER_SLEEVE_VALUE", "TRADER_TEXT", "TRADER_HAS_CHECK",
-                                      "TRADER_CHECK_FILE", "TRADER_MAX_CALLS", "TRADER_CLOSE_ONLY_V2")}}}}
+                                      "TRADER_CHECK_FILE", "TRADER_MAX_CALLS", "TRADER_BOOK_FILE", "TRADER_CLOSE_ONLY_V2", "TRADER_CHECK_QUOTES",
+                                      "TRADER_OUTSIDE_HOURS")}}}}
     cfg_file = workdir / "mcp.json"
     cfg_file.write_text(json.dumps(cfg), encoding="utf-8")
     allowed = ",".join(f"mcp__trader__{n}" for n in sorted(have | {"submit"} | ({"check_orders"} if check_ctx is not None else set())))

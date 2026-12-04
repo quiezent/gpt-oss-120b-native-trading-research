@@ -13,7 +13,7 @@ ledgers to runs/archive/<week>/; write the new sleeves. paper.sync_fills never r
 
 Positions are not touched here: closing the account's holdings and the IBKR reset are the TWS Gateway Owner's
 (Clayton, 26 Oct; the reset is on Monday before the open, the weekend being for analysis and training). Monday:
-create runs/live/HOLD, run this after the Gateway's 06:00 ET restart, check that no open order is left, and tell the
+create runs/live/HOLD, run this after the Gateway's 05:00 ET restart, check that no open order is left, and tell the
 Owner "reset" with Clayton's amount. The Owner closes every position pre-market from client 1 (refs
 reset-YYYYMMDD-SYMBOL), resets, and says "go" once the Gateway shows the new cash and no positions; then remove HOLD.
 No week-4 order goes in before the go.

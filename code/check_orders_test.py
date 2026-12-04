@@ -18,6 +18,7 @@ Claude CLI; nothing under runs/ is written (the look records go to a temp folder
 
     python check_orders_test.py
 """
+import hashlib
 import json
 import os
 import sys
@@ -630,7 +631,8 @@ check("account() failing", trader.account_line({"account": None, "sleeves": 9, "
 check("no BuyingPower figure", "uying" not in LINE and "4,664,812" not in LINE)
 
 # 16 Nov 2026: the account's positions that no sleeve holds (live.unheld_gross), one clause after the gross figure
-CLAUSE_LINE = LINE.replace("gross $775,595.", "gross $775,595; $76,933 of the gross is in positions no sleeve holds.")
+CLAUSE_LINE = LINE.replace("gross $775,595.", "gross $775,595; positions no sleeve holds total $76,933 gross, each at the "
+                           "price this look has for it or, where it has none, at IBKR's average cost.")   # 30 Nov wording
 check("the clause after the gross figure, only above $1; 0 or None or under $1: the line unchanged, byte for byte",
       trader.account_line(dict(INFO, unheld=76933.2), ST, live={"SPY": 749.6}) == CLAUSE_LINE
       and all(trader.account_line(dict(INFO, unheld=u), ST, live={"SPY": 749.6}) == LINE for u in (0.0, None, 0.4)),
@@ -670,6 +672,40 @@ try:
     u = live.unheld_gross(checks.Link(PosGW(ACCT_POS)), MarkData(), 1, LIVE_PX)
     check("unheld: a name one sleeve partly holds, a short, a name with no mark, a long against the sleeves' short",
           abs(u - (42 * 749.6 + 270 * 160.0 + 10 * 25.0 + 5 * 400.0)) < 1e-6 and round(u) == 76933, u)
+
+    class MarkData2(MarkData):      # 30 Nov: with the session dates, so a name outside the universe gets its bars close
+        dates = ["20261125", "20261127"]
+    _docs = {"OUTQ": {"bars": [{"date": "20261125", "close": 50.0}, {"date": "20261127", "close": 51.16}]},
+             "STLQ": {"bars": [{"date": "20261125", "close": 9.0}]}, "LIVQ": {"bars": [{"date": "20261127", "close": 70.0}]}}
+    _load = live.barsmod.load
+    live.barsmod.load = lambda s: _docs.get(s)
+    try:
+        pos2 = [{"symbol": "OUTQ", "quantity": 65, "avg_cost": 51.394}, {"symbol": "STLQ", "quantity": 10, "avg_cost": 8.0},
+                {"symbol": "NONQ", "quantity": 4, "avg_cost": 3.0}, {"symbol": "LIVQ", "quantity": -2, "avg_cost": 60.0},
+                {"symbol": "NVDA", "quantity": 10, "avg_cost": 100.0}]
+        u2 = live.unheld_gross(checks.Link(PosGW(pos2)), MarkData2(), 2, {"LIVQ": 72.0})
+        u3 = live.unheld_gross(checks.Link(PosGW(pos2)), MarkData(), 2, {"LIVQ": 72.0})
+    finally:
+        live.barsmod.load = _load
+    _svb = paper.book
+    paper.book = lambda name, marks=None: {"cash": 1000.0, "positions": {
+        s: {"quantity": q, "avg_cost": c, **({"mark": (marks or {}).get(s)} if marks is not None else {})}
+        for s, q, c in {"s1": [("OUTQ", 10, 40.0), ("NVDA", 2, 100.0)], "s2": [("STLQ", -5, 8.0), ("LIVQ", 3, 60.0)]}[name]}}
+    live.barsmod.load = lambda s: _docs.get(s)
+    try:
+        t2 = live.sleeves_total(MarkData2(), 2, {"LIVQ": 72.0})
+        t3 = live.sleeves_total(MarkData(), 2, {"LIVQ": 72.0})
+    finally:
+        live.barsmod.load, paper.book = _load, _svb
+    check("sleeves_total (30 Nov): the same marks as each sleeve's state (look_marks): a held name outside the universe at its "
+          "bars close of the last session, the delayed last over it, cost with only a stale bar; without dates, cost",
+          abs(t2 - (2000.0 + 10 * 51.16 + 2 * 166.0 - 5 * 8.0 + 3 * 72.0)) < 1e-6
+          and abs(t3 - (2000.0 + 10 * 40.0 + 2 * 166.0 - 5 * 8.0 + 3 * 72.0)) < 1e-6, (t2, t3))
+    check("unheld (30 Nov, the review): priced as a sleeve's state prices a held name: outside the universe at its bars close "
+          "dated the last session (OUTQ 51.16, not its average cost), the delayed last over it (LIVQ 72), IBKR's average cost "
+          "only with no such bar (a stale bar, none); a universe name at the table's close; without session dates, cost",
+          abs(u2 - (65 * 51.16 + 10 * 8.0 + 4 * 3.0 + 2 * 72.0 + 10 * 166.0)) < 1e-6
+          and abs(u3 - (65 * 51.394 + 10 * 8.0 + 4 * 3.0 + 2 * 72.0 + 10 * 166.0)) < 1e-6, (u2, u3))
     explained = [{"symbol": "SPY", "quantity": 40, "avg_cost": 700.0}, {"symbol": "AMAT", "quantity": 50, "avg_cost": 370.0},
                  {"symbol": "TSLA", "quantity": -20, "avg_cost": 400.0}, {"symbol": "LRCX", "quantity": 30, "avg_cost": 1.0}]
     u0 = live.unheld_gross(checks.Link(PosGW(explained)), MarkData(), 1, LIVE_PX)
@@ -815,7 +851,8 @@ a2_txt, _ = trader.account_text(W("A"), D(), 1, {})
 b2_txt, _ = trader.account_text(W("B"), D(), 1, {})
 W.ACCOUNT = INFO
 check("text A with the unheld figure set: unchanged (no account line); text B: the clause",
-      a2_txt == a_txt and "of the gross is in positions no sleeve holds" in b2_txt and "no sleeve holds" not in a2_txt)
+      a2_txt == a_txt and "; positions no sleeve holds total $76,933 gross, each at" in b2_txt and "no sleeve holds" not in a2_txt
+      and "of the gross is in" not in b2_txt)
 check("text B: the line, and the info kept in the state for replays", "Whole paper account (shared" in b_txt and b_st["account"] == INFO)
 
 # ---------------------------------------------------------------- the MCP path and claude_look
@@ -872,7 +909,30 @@ mA = mcp("A", 22)
 mN = mcp("B", 23)
 check("MCP: check_orders only with TRADER_HAS_CHECK=1, with the spec's description",
       "check_orders" in mB.server.tools and "check_orders" not in mA.server.tools and "check_orders" not in mN.server.tools
-      and mB.server.tools["check_orders"][0] == checks.CHECK_DESC)
+      and mB.server.tools["check_orders"][0] == checks.CHECK_DESC_MCP)
+# 30 Nov evening (the Trading Model Researcher's redraft): the gpt-oss and Inkling form states the counted checks, the calls
+# run and the research count; the Claude sleeves' MCP description keeps its words exactly as through 261bf6f7
+_OLD_END = "on this account at 15:51 ET on Mon 16 Nov 2026. Up to 3 calls a look; they are not research calls."
+_NEW_END = ("on this account at 15:51 ET on Mon 16 Nov 2026. check_orders: up to 3 checks a look are counted (a result says "
+            "when a check did not count), and no more than 4 check_orders calls are run in a look. A check_orders call is not "
+            "a research call and does not use one up.")
+check("check_orders' limit sentences (30 Nov): gpt-oss and Inkling (CHECK_SPEC, CHECK_SPEC_OH) read the redraft, whose "
+      "numbers are MAX_CHECKS and MAX_TRIES; the MCP description is the old text but for the close_only clause of 3 Dec; "
+      "the two share everything before",
+      checks.CHECK_DESC.endswith(_NEW_END) and checks.CHECK_DESC_MCP.endswith(_OLD_END)
+      and checks.CHECK_DESC[:-len(_NEW_END)] == checks.CHECK_DESC_MCP[:-len(_OLD_END)]
+      and checks.CHECK_SPEC["description"] == checks.CHECK_SPEC_OH["description"] == checks.CHECK_DESC
+      and (checks.MAX_CHECKS, checks.MAX_TRIES) == (3, 4) and "Up to 3 calls" not in checks.CHECK_DESC
+      and hashlib.sha256(checks.CHECK_DESC_MCP.encode()).hexdigest()[:16] == "d003f98da9eb62d1"   # 81026bf1's CHECK_DESC with
+      and "your sleeve's position (for a close_only order: whether your position covers it at the check, and any order it "
+          "could be held for) and to the account's" in checks.CHECK_DESC_MCP)   # the Researcher's clause (WORDS_FINAL, 1 Dec)
+# every result of a check that did not count says so, as the redraft tells the model ("a result says when a check did not
+# count"): each uncounted return in checks.check carries the words
+_src_checks = open(checks.__file__, encoding="utf-8").read()
+_unc = [ln for ln in _src_checks.splitlines() if ln.strip().startswith("return") and ", False," in ln]
+check("checks.check: every uncounted return's text says 'this check did not count' (or is DUP_TEXT, which does)",
+      len(_unc) >= 7 and all("did not count" in ln or "DUP_TEXT" in ln for ln in _unc) and "did not count" in checks.DUP_TEXT,
+      _unc)
 mB._gw = FakeGW([R["R1"], R["R2"], R["R3"], R["R3"]])
 mB.checks_now = NOW
 outs = [mB.server.tools["check_orders"][1]([O]) for O in (O1, O2, O3, O3)]

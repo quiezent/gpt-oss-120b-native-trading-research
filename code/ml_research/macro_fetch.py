@@ -633,8 +633,11 @@ def kalshi_expectations(events):
                 if len(ladder) < 2:
                     log.setdefault(series + "_noladder", []).append(et)
                     continue
-                if field in ("nfp_change_k", "job_openings_k"):
+                if field == "nfp_change_k":     # KXPAYROLLS strikes are jobs (settlement "162000"): to thousands
                     ladder = [(k / 1000.0, p) for k, p in ladder]
+                elif field == "job_openings_k":  # KXJOLTSOPEN strikes are millions (ticker ...-T7.30, settlement "7.523M"):
+                    ladder = [(round(k * 1000.0, 3), p) for k, p in ladder]   # to thousands; dividing by 1000 gave
+                                                 # billions, which the lines printed as "Kalshi expected 0k" (1 Dec 2026)
                 mean, med = implied_from_ladder(ladder)
                 exp.update(implied_mean=mean, implied_median=med, n_strikes=len(ladder),
                            p_above={str(k): round(p, 3) for k, p in sorted(ladder)})

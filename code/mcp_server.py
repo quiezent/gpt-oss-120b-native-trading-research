@@ -5,6 +5,7 @@ Started by agent.claude_look through the Claude CLI. Environment:
   TRADER_SUBMIT_FILE  where the submit call is written (the live loop places it after the CLI exits)
   TRADER_LOG_FILE     where each research call is logged (JSON lines)
   TRADER_MAX_CALLS    the sleeve's research-call limit (tools.MAX_CALLS if absent)
+  TRADER_BOOK_FILE    ML5: the look's book.json for the forecast tool's book line (empty or absent: no book)
 """
 
 import json
@@ -35,7 +36,24 @@ def gw():
     if _gw is None:
         from tws import Gateway
         _gw = Gateway(os.environ.get("TRADER_MCP_CLIENT", "trader-mcp-a"), timeout=30)
+        _qc(_gw)
     return _gw
+
+
+def _qc(g):
+    """Thu 3 Dec (checks.QUOTE_WORDS): a text-B look's quote cache, seeded with the loop's rows from check.json and
+    filled by this process's own quote calls on g (attached when g is made); its misses are read on g. None otherwise."""
+    global _qcache
+    if _qcache is None and os.environ.get("TRADER_HAS_CHECK") == "1" and CHECK_FILE:
+        import checks
+        if checks.QUOTE_WORDS:
+            try:
+                seed = json.loads(Path(CHECK_FILE).read_text(encoding="utf-8")).get("quote_rows")
+            except Exception:               # noqa: BLE001 - no seed: this process's own reads only
+                seed = None
+            _qcache = checks.QuoteCache(reader=g, seed=seed)
+            _qcache.attach(g)
+    return _qcache
 
 
 ML_TOOL = os.environ.get("TRADER_ML_TOOL") or None     # the sleeve's forecast tool version (ml_tools.py)
@@ -66,6 +84,35 @@ def _max_calls():
 MAX_CALLS = _max_calls()
 
 
+def _book():
+    """ML5's book for the forecast tool's book line (TRADER_BOOK_FILE, written by agent.claude_look from live.book_for);
+    None when the variable is empty or absent, or the file is missing or not a JSON object (then the line is not shown,
+    as for any lost line, and BOOK_LOG says why)."""
+    f = os.environ.get("TRADER_BOOK_FILE") or ""
+    if not f:
+        return None
+    try:
+        b = json.loads(Path(f).read_text(encoding="utf-8"))
+        if isinstance(b, dict):
+            return b
+        _book_log(f"book file {f} is not a JSON object; no book line this look")
+    except Exception as e:                  # noqa: BLE001 - a lost book costs the line, never the server
+        _book_log(f"book file {f} unreadable ({type(e).__name__}); no book line this look")
+    return None
+
+
+def _book_log(msg):
+    """forecast5.LOG in this process: one line in BOOK_LOG beside the research log (never in research.jsonl itself)."""
+    try:
+        with (LOG.parent / "forecast5.log").open("a", encoding="utf-8") as f:
+            f.write(str(msg).replace("\n", " ") + "\n")
+    except Exception:                       # noqa: BLE001
+        pass
+
+
+BOOK = _book()
+
+
 def research(name, args):
     global _calls
     if SUBMIT.exists():
@@ -80,7 +127,7 @@ def research(name, args):
         else:
             _calls += 1
             # one MCP server process is one look, so "mcp" keys the forecast legend for this look alone
-            out = (tools.run(g, name, args, ml_tool=ML_TOOL, sleeve_value=SLEEVE_VALUE, look="mcp")
+            out = (tools.run(g, name, args, ml_tool=ML_TOOL, sleeve_value=SLEEVE_VALUE, look="mcp", book=BOOK)
                    + f"\n(research call {_calls} of {MAX_CALLS})")   # as agent.gptoss_look
     with LOG.open("a", encoding="utf-8") as f:
         f.write(json.dumps({"tool": name, "args": args, "result": out}) + "\n")
@@ -121,6 +168,8 @@ if os.environ.get("TRADER_HAS_STATS") == "1":
 if os.environ.get("TRADER_HAS_FORECAST") == "1":
     import ml_tools
     _forecast = ml_tools.module(ML_TOOL)
+    if hasattr(_forecast, "book_of"):           # ML5: a lost book line is said in this look's BOOK_LOG
+        _forecast.LOG = _book_log
 
     _fp = _forecast.SPEC["parameters"]["properties"]
 
@@ -147,7 +196,7 @@ if os.environ.get("TRADER_HAS_SCANNER") == "1":
                                     "avg_volume_above": avg_volume_above, "market_cap_above": market_cap_above})
 
 
-_checks, _link, _tries = 0, None, 0
+_checks, _link, _tries, _qcache = 0, None, 0, None
 CHECK_FILE = os.environ.get("TRADER_CHECK_FILE") or ""   # the sleeve's state for check_orders (agent.claude_look writes it)
 
 
@@ -155,7 +204,7 @@ def order_check(args):
     """Text B's check_orders (checks.py), up to checks.MAX_CHECKS a look outside the research calls (Clayton, 14 Nov). One
     MCP process is one look, so the count lives here. The what-ifs run on this process's own research client (12 to 15: the
     Gateway Owner's correction 6), never on 17, which live.py holds; the sleeve's state comes from TRADER_CHECK_FILE."""
-    global _checks, _link, _tries
+    global _checks, _link, _tries, _qcache
     import checks
     raw = None
     _tries += 1                             # every call, served or not, as agent.gptoss_look counts them (review, 15 Nov)
@@ -175,7 +224,11 @@ def order_check(args):
                 ctx = None
             if _link is None or _link.gw is not g:
                 _link = checks.Link(g)
-            out, counted, raw = checks.check(_link, args, ctx)
+            try:                            # Thu 3 Dec: the quote cache; a fault in it costs the fresh prices only
+                qc = _qc(g)
+            except Exception:               # noqa: BLE001
+                qc = None
+            out, counted, raw = checks.check(_link, args, ctx, quotes=qc)   # its misses read on g
             if counted:
                 _checks += 1
                 out += f"\n(order check {_checks} of {checks.MAX_CHECKS})"
@@ -187,7 +240,7 @@ def order_check(args):
 if os.environ.get("TRADER_HAS_CHECK") == "1" and CHECK_FILE:      # text B only (agent.claude_look sets it)
     import checks as _c
 
-    @server.tool(description=_c.CHECK_DESC)
+    @server.tool(description=_c.CHECK_DESC_MCP)     # the Claude sleeves' words, unchanged by 30 Nov's gpt-oss sentences
     def check_orders(place: Annotated[list[dict], Field(description=_c.PLACE_DESC)]) -> str:
         return order_check({"place": place})
 
@@ -202,6 +255,9 @@ SUBMIT_TAIL = "notes: " + tools.NOTES_DESC + " Up to 8,000 characters are kept."
 SUBMIT_DESC = {"A": SUBMIT_HEAD + ", p_fill, p_win}. Empty lists mean no change. " + tools.PROBS_DESC + " " + SUBMIT_TAIL,
                "B": SUBMIT_HEAD + ", close_only true|false}. " + tools.TRAIL_DESC + " " + tools.CLOSE_DESC
                     + " Empty lists mean no change. " + SUBMIT_TAIL}   # close_only: Clayton, 17 Nov (text B only)
+if os.environ.get("TRADER_OUTSIDE_HOURS") == "1":    # Week 8: a sleeve with sleeves.json "outside_hours" (text B)
+    SUBMIT_DESC["B"] = (SUBMIT_HEAD + ", close_only true|false, outside_hours true|false}. " + tools.TRAIL_DESC + " "
+                        + tools.CLOSE_DESC + " " + tools.OUTSIDE_DESC + " Empty lists mean no change. " + SUBMIT_TAIL)
 
 
 _reasked = False        # the one re-ask a look has for a submit whose order lacks its price field (one process = one look)

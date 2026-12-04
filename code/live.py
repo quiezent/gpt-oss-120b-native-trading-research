@@ -38,7 +38,7 @@ import sys
 import threading
 import time
 import traceback
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from datetime import time as dtime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -53,6 +53,7 @@ import dividends
 import inkling
 import ml_tools
 import paper
+import premarket
 import rates
 import regime
 import tools
@@ -80,7 +81,9 @@ LOOK_TIMES = [(h, m) for h in range(9, 16) for m in (0, 30)]   # every 30 minute
 # whose sleeves.json "cadence" is 15 only (cadence_of). Every sleeve, 15-minute ones too, looks at :00 and :30 as before.
 QUARTER_TIMES = [(h, m) for h in range(9, 16) for m in (15, 45)]
 JOBS = ([("refresh", (7, 30))]
-        + [(f"look-{h:02d}{m:02d}", (h, m)) for h, m in sorted(LOOK_TIMES + QUARTER_TIMES)] + [("record", (16, 15))])
+        + [(f"look-{h:02d}{m:02d}", (h, m)) for h, m in sorted(LOOK_TIMES + QUARTER_TIMES)] + [("record", (16, 15))]
+        + [("sync", (20, 5))])      # Week 8: the evening fill sync (evening_sync), after IBKR's after-hours trading ends
+BOOK_JOBS = ("refresh", "record", "sync")   # no orders: a 2-hour window, retried every 5 minutes until one succeeds
 WINDOW = timedelta(minutes=25)      # a look that can't start within 25 minutes of its time is skipped (looks are 30 minutes apart)
 QUARTER_WINDOW = timedelta(minutes=8)    # a quarter-hour look starts by :23 or :53, so its 5-6 minutes end before the next
                                          # half-hour look (review, 20 Nov: at 12 a late one delayed every sleeve's next look)
@@ -226,6 +229,19 @@ def open_whatif():
         return None, True
 
 
+def open_checkquote():
+    """The checks' quote connection for this look (checks.QuoteCache.reader): client 20 "trader-checkquote", registered by
+    the TWS Gateway Owner on 1 Dec 2026 for check quotes only (read-only; one connection a look; client 17 stays what-ifs
+    only). None on any failure, with one log line: the checks then price from the look's own reads, else the look's price."""
+    try:
+        from tws import Gateway
+        return Gateway("trader-checkquote", timeout=10)
+    except Exception:                       # noqa: BLE001
+        log("check quotes: the connection (trader-checkquote, 20) failed; checks price from the look's reads: "
+            + traceback.format_exc()[-200:])
+        return None
+
+
 def read_account(link, gw):
     """account() for text B's account line, once a look: on the what-if link if it is open (its wait bounded at
     checks.READ_TIMEOUT, and reconnected once on GatewayError 504 or 1100 after the 05:00 ET restart, as the framework asks),
@@ -241,14 +257,38 @@ def read_account(link, gw):
         return None
 
 
+def look_marks(data, d, live, names):
+    """The look's marks as trader.PaperWorld.state builds a sleeve's (30 Nov 2026: one rule for the account line's two
+    figures, so "whose values total" is the sum of the values the sleeves are told and the clause's "the price this look
+    has for it" is true): the table's close for a universe name; for each of `names` outside the universe, the last close
+    in data/bars dated the last session (the morning's refresh); then the delayed last prices on top. A name with none is
+    left out: its average cost is the caller's."""
+    marks = {s: x["close"] for s, x in data.features(d)[0].items() if not x.get("outside")}
+    dates = getattr(data, "dates", None)
+    last = dates[d - 1] if dates is not None and 0 < d <= len(dates) else None
+    for s in names:
+        if s not in marks and last is not None:
+            try:
+                doc = barsmod.load(s) or {}
+            except (OSError, ValueError):
+                doc = {}
+            b0 = (doc.get("bars") or [{}])[-1]
+            if b0.get("close") and b0.get("date") == last:
+                marks[s] = b0["close"]
+    return marks | (live or {})
+
+
 def unheld_gross(link, data, d, live, gw=None):
     """The dollars of the account's gross in positions no sleeve holds, for the account line (16 Nov 2026: the Gateway may
     still list names IBKR removed at the weekend's cash reset, 70 names and $775,595 of gross on 15 Nov, which no Week 6
     sleeve holds). positions() is read once a look on the account line's connection, with its 5 s bound and skip rule
     (checks.Link.read). Per symbol, the account's signed position A less the sleeves' ledgers' sum L: the part the ledgers
     do not explain is A - L when A is the same sign as L and larger, all of A when L is the other sign (or zero), else
-    nothing. Valued at the look's marks (delayed last, else last close), else the row's average cost; summed in absolute
-    value. None (one log line) when positions() or a ledger was not read: the clause is then left out.
+    nothing. Valued as PaperWorld.state values a held name (30 Nov 2026, the review: the clause says "each at the price
+    this look has for it or, where it has none, at IBKR's average cost"): the delayed last, else the table's close (a
+    universe name), else the last close in data/bars dated the last session (a name outside the universe; the morning's
+    refresh), else the row's average cost; summed in absolute value. None (one log line) when positions() or a ledger
+    was not read: the clause is then left out.
     24 Nov 2026: with gw (client 10), the ledgers are summed twice: as they stand when positions() is read, and again after
     the fills IBKR has reported since are booked (paper.sync_fills); per symbol the smaller unexplained part counts. At
     09:30 the look syncs at 09:30:45 and reads the account about 35-85 s later, after every held name's quote; the fills in
@@ -281,7 +321,7 @@ def unheld_gross(link, data, d, live, gw=None):
         if gw is not None:
             paper.sync_fills(gw)
             after = held_now()
-        marks = {s: x["close"] for s, x in data.features(d)[0].items()} | (live or {})
+        marks = look_marks(data, d, live, acct)   # as PaperWorld.state values a held name
         total = 0.0
         for s, a in acct.items():
             u1, u2 = unexplained(a, before.get(s, 0.0)), unexplained(a, after.get(s, 0.0))
@@ -406,10 +446,14 @@ class OrdersAt:
 
 
 def sleeves_total(data, d, live):
-    """The sleeves' values summed, each from its ledger at the look's marks (delayed last prices, else the last close, else
-    cost), for the account line's "whose values total". None (logged) if it fails."""
+    """The sleeves' values summed, each from its ledger at the look's marks (look_marks, as each sleeve's own state values
+    it: delayed last prices, else the table's close, else a name outside the universe at its bars close of the last
+    session, else cost), for the account line's "whose values total". None (logged) if it fails."""
     try:
-        marks = {s: x["close"] for s, x in data.features(d)[0].items()} | (live or {})
+        names = set()
+        for name in paper.sleeves():
+            names |= set(paper.book(name)["positions"])
+        marks = look_marks(data, d, live, names)
         total = 0.0
         for name in paper.sleeves():
             b = paper.book(name, marks)
@@ -482,13 +526,18 @@ def compute_versions(only=None):
     order = ([ml_tools.DEFAULT] if used and ml_tools.DEFAULT not in used else []) + used
     if only is not None:
         order = [v for v in order if v in only]
-    failed = []
+    failed, ran = [], {}                    # ran: compute functions already run in this pass (ML5.0's is ML4.2's)
     for v in order:
         if v not in ml_tools.VERSIONS:
             log(f"no forecasts for {v}: not in ml_tools.VERSIONS")
             continue
         try:
-            as_of, fc = ml_tools.module(v).compute()
+            fn = ml_tools.module(v).compute
+            if fn in ran:                   # one file serves both versions: computed once, said once
+                log(f"forecasts for the ML arm ({ml_tools.module(v).VERSION}): {ran[fn]}'s file, computed above")
+                continue
+            as_of, fc = fn()
+            ran[fn] = v
             log(f"forecasts for the ML arm ({ml_tools.module(v).VERSION}): as of {as_of}, {len(fc)} symbols")
         except Exception:                               # noqa: BLE001
             if v == ml_tools.DEFAULT:
@@ -709,16 +758,85 @@ def variant_context(name):
     return n if n is not None and agent.CONTEXT <= n <= 1048576 else None
 
 
+def trained_base_of(meta):
+    """A checkpoint sleeve's trained base, for its context only: sleeves.json "base_model" naming a variant
+    "<BASE>:peft:<n>" on a sleeve whose model is a checkpoint (tinker://...), else None. The sampler still loads the
+    checkpoint by its path; this only tells the loop how much room the look has (the Trading Model Researcher, 30 Nov
+    2026: a candidate trained on openai/gpt-oss-120b:peft:131072). The loop cannot check which base a checkpoint was
+    trained on: naming 131,072 for a checkpoint of the 32,768 model would let a prompt pass 32,768 and lose the look."""
+    m = str(meta.get("model", ""))
+    if not m.startswith("tinker://"):
+        return None
+    v = meta.get("base_model")
+    return v if isinstance(v, str) and variant_context(v) else None
+
+
+SERVED_BASE = {}    # checkpoint path -> the base Tinker serves its sampler on (SamplingClient.get_base_model), per loop run
+BASE_READ_SECS = 15.0   # the read's own bound: tinker 0.35.0's get_base_model() waits with no deadline (its retries can
+                        # run 5 minutes or more), so a read with no answer by then costs the look this much, never more
+
+
+def served_base(smp, secs=None):
+    """smp.get_base_model() on a daemon thread, waited for at most secs (BASE_READ_SECS): its answer, or the error it
+    raised, or TimeoutError. A read still running is left behind (a daemon thread holds no exit)."""
+    box = {}
+
+    def read():
+        try:
+            box["base"] = smp.get_base_model()
+        except BaseException as e:          # noqa: BLE001 - handed to the caller
+            box["error"] = e
+
+    t = threading.Thread(target=read, name="served-base", daemon=True)
+    t.start()
+    t.join(BASE_READ_SECS if secs is None else secs)
+    if t.is_alive():
+        raise TimeoutError(f"no answer within {BASE_READ_SECS if secs is None else secs:g} s")
+    if "error" in box:
+        raise box["error"]
+    return box.get("base")
+
+
+def look_context(name, meta, smp):
+    """(the look's context, the served base or None) for a gpt-oss sleeve with its sampling client smp. A checkpoint naming
+    its trained base (trained_base_of) gets that variant's context only when Tinker serves the checkpoint's sampler on that
+    base (smp.get_base_model(), read once per path per loop run, about a second, bounded by BASE_READ_SECS); otherwise
+    agent.CONTEXT, with a log line
+    (the review of 30 Nov: a checkpoint of the 32,768 model declared on 131,072 would ask for room its server does not
+    have, and its looks would fail with nothing naming the cause). Any other sleeve: (context_of(meta), None), no call."""
+    ctx = context_of(meta)
+    declared = trained_base_of(meta)
+    if declared is None:
+        return ctx, None
+    path = str(meta.get("model"))
+    served = SERVED_BASE.get(path)
+    if served is None:
+        try:
+            served = served_base(smp)
+        except Exception as e:              # noqa: BLE001
+            log(f"{name}: the checkpoint's base was not read ({type(e).__name__}: {str(e)[:150]}); this look has "
+                f"{agent.CONTEXT:,} tokens of context")
+            return agent.CONTEXT, None
+        if isinstance(served, str) and served:
+            SERVED_BASE[path] = served
+    if served != declared:
+        log(f"{name}: base_model {declared!r} is declared, but Tinker serves this checkpoint on {served!r}; this look has "
+            f"{agent.CONTEXT:,} tokens of context")
+        return agent.CONTEXT, served
+    return ctx, served
+
+
 def context_of(meta):
     """The look's context: an Inkling sleeve's (inkling.context_of); a base-weight gpt-oss sleeve on a variant named
-    "<BASE>:peft:<n>", its "context" if a whole number up to n, else n; any other gpt-oss sleeve agent.CONTEXT (32,768);
-    None for a Claude sleeve. A "context" without such a variant changes nothing (switch_bad says so)."""
+    "<BASE>:peft:<n>", or a checkpoint sleeve whose trained base is one (trained_base_of), its "context" if a whole
+    number up to n, else n; any other gpt-oss sleeve agent.CONTEXT (32,768); None for a Claude sleeve. A "context"
+    without such a variant changes nothing (switch_bad says so)."""
     m = str(meta.get("model", ""))
     if m.startswith("claude-"):
         return None
     if inkling.is_inkling(m):
         return inkling.context_of(meta)
-    n = variant_context(base_model_of(meta))
+    n = variant_context(base_model_of(meta) or trained_base_of(meta))
     if not n:
         return agent.CONTEXT
     v = meta.get("context")
@@ -730,6 +848,150 @@ def next_look_of(meta):
     Claude sleeve (the Researcher, 20 Nov: per sleeve, so a sleeve can have a twin without it)."""
     return (meta.get("next_look") is True and trader.text_of(meta) == "B"
             and not str(meta.get("model", "")).startswith("claude-"))
+
+
+def _b_gptoss_or_claude(meta, key):
+    """sleeves.json `key` true on a text-B sleeve (Week 8's switches; the Claude sleeves too, unlike next_look)."""
+    return meta.get(key) is True and trader.text_of(meta) == "B"
+
+
+def outside_hours_of(meta):
+    """Week 8: the sleeve's submit form has the outside_hours field (trader.TOOL_LIVE_OH; mcp_server with
+    TRADER_OUTSIDE_HOURS), its system text the clause and its pre-open date line the sentence that makes it true."""
+    return _b_gptoss_or_claude(meta, "outside_hours")
+
+
+def premarket_of(meta):
+    """Week 8: pre-market prices at looks before the open (premarket.py): the block after the positions table and the
+    index line after the date line."""
+    return _b_gptoss_or_claude(meta, "premarket")
+
+
+def last_look_line_of(meta):
+    """Week 8: the last look of a session says so in its date line (last_look_text)."""
+    return _b_gptoss_or_claude(meta, "last_look_line")
+
+
+def weekend_step_of(meta):
+    """Week 8: the step in the steps line at the last look before a weekend or market holiday."""
+    return _b_gptoss_or_claude(meta, "weekend_step")
+
+
+def system_block_of(meta):
+    """Week 8: the paragraph after the exposure-limit paragraph: trader.SYSTEM_BLOCKS[sleeves.json "system_block"] on a
+    text-B sleeve; None if unset or unknown (switch_bad says so)."""
+    k = meta.get("system_block")
+    return trader.SYSTEM_BLOCKS.get(k) if isinstance(k, str) and trader.text_of(meta) == "B" else None
+
+
+def submit_tool_of(meta):
+    """The sleeve's submit form: text A's (with p_fill and p_win), text B's, or text B's with outside_hours."""
+    return (trader.TOOL_LIVE_PROBS if trader.text_of(meta) == "A"
+            else trader.TOOL_LIVE_OH if outside_hours_of(meta) else trader.TOOL_LIVE)
+
+
+def next_session(d):
+    """The trading day after `d` (weekends and HOLIDAYS skipped)."""
+    n = d + timedelta(days=1)
+    while not trading_day(n):
+        n += timedelta(days=1)
+    return n
+
+
+def closed_span(d):
+    """(next session, minutes from `d`'s close to its 09:30 open, kind): kind is "night", "weekend", "holiday" or
+    "weekend and holiday" (a weekday holiday between them). Elapsed time, so a change of clocks counts."""
+    from datetime import timezone as _utc
+    nxt = next_session(d)
+    a = datetime.combine(d, close_time(d), tzinfo=ET).astimezone(_utc.utc)
+    b = datetime.combine(nxt, dtime(9, 30), tzinfo=ET).astimezone(_utc.utc)
+    between = [d + timedelta(days=i) for i in range(1, (nxt - d).days)]
+    wk, hol = any(x.weekday() >= 5 for x in between), any(x.weekday() < 5 for x in between)
+    kind = "weekend and holiday" if wk and hol else "weekend" if wk else "holiday" if hol else "night"
+    return nxt, int((b - a).total_seconds() // 60), kind
+
+
+def span_text(minutes):
+    h, m = divmod(int(minutes), 60)
+    return f"{h} hours" + (f" {m} minutes" if m else "")
+
+
+def is_last_look(now, cadence, d):
+    """Whether the look that started at `now` (ET) is a `cadence`-minute sleeve's last of `d`'s session: its slot (the
+    quarter hour it started in) is the close less one cadence (15:30 or 15:45; 12:30 or 12:45 on a half day)."""
+    slot = now.replace(minute=now.minute - now.minute % 15, second=0, microsecond=0)
+    last = datetime.combine(d, close_time(d), tzinfo=ET) - timedelta(minutes=cadence)
+    return trading_day(d) and slot.date() == d and slot.time() == last.time()
+
+
+def last_look_text(d, next_look=True):
+    """The last look's sentences (trader.LAST_LOOK_FIRST and LAST_LOOK_REST), every figure from the calendar. next_look
+    False (the sleeve's last day) leaves off trader.LAST_LOOK_NEXT, "your next look is at 09:00 ET that day"."""
+    nxt, minutes, kind = closed_span(d)
+    return (trader.LAST_LOOK_FIRST[kind] + " "
+            + trader.LAST_LOOK_REST.format(close=close_time(d).strftime("%H:%M"), next=f"{nxt:%a} {nxt.day} {nxt:%b}",
+                                         span=span_text(minutes), next_look=trader.LAST_LOOK_NEXT if next_look else ""))
+
+
+def last_day_of(meta):
+    """sleeves.json "last_day" (YYYY-MM-DD): the sleeve's last trading day (Clayton, 27 Nov: December runs to Thu 24 Dec),
+    after which it has no look; None if absent or not a date."""
+    v = meta.get("last_day")
+    try:
+        return date.fromisoformat(v) if isinstance(v, str) else None
+    except ValueError:
+        return None
+
+
+def has_next_look(meta, d):
+    """Whether the sleeve looks again after day d: not on or after its last_day."""
+    ld = last_day_of(meta)
+    return not (ld is not None and d >= ld)
+
+
+def book_module(meta):
+    """The sleeve's forecast module when it draws a book line (it has book_of: ML5), else None (no tool, ML2 to ML4)."""
+    if not meta.get("ml"):
+        return None
+    mod = ml_tools.module(meta.get("ml_tool"))
+    return mod if callable(getattr(mod, "book_of", None)) else None
+
+
+def book_for(name, meta, st, d, close, at):
+    """ML5 (Clayton, 30 Nov 2026: every ML sleeve): the book the forecast tool's book line is drawn from, for the look that
+    started at `at` (its slot, ET) on day d with d's close `close` (a time). Built from the look's own state, after it is
+    made. None on and after the sleeve's last_day (Clayton, 30 Nov: its book is closed after that day's last look, so the
+    line's "at the next open" would be false), and when book_of raises: a failure costs the line, never the look, and is
+    logged. The module's own lost-line notes (forecast5.LOG) go to live.log too."""
+    mod = book_module(meta)
+    if mod is None:
+        return None
+    mod.LOG = lambda msg: log(f"forecast tool: {msg}")    # log is looked up at each call (tests rebind live.log)
+    if not has_next_look(meta, d):
+        return None
+    try:                                    # a look run by hand on a day with no session has no "today's close": no
+        return mod.book_of(st, d, close_hhmm=f"{close:%H:%M}", next_open=next_session(d),   # look time, so the module
+                           look_hhmm=f"{at:%H:%M}" if trading_day(d) else None)            # leaves that sentence off
+    except Exception:                       # noqa: BLE001
+        log(f"{name}: book line off for this look: " + traceback.format_exc()[-200:])
+        return None
+
+
+def weekend_text(d):
+    """trader.WEEKEND_STEP for the last look before a weekend or market holiday; None before an ordinary night."""
+    _, minutes, kind = closed_span(d)
+    return None if kind == "night" else trader.WEEKEND_STEP.format(what=trader.WEEKEND_WHAT[kind], span=span_text(minutes))
+
+
+def sleeve_header(header, meta, now, d, session):
+    """The look's date line for one sleeve (Week 8): outside_hours's pre-open sentence, and the last look's line after
+    "prices are delayed about 15 minutes." Other sleeves get `header` unchanged."""
+    h = header                              # never raises: an anchor that is not there leaves the line as it is
+    if not session and outside_hours_of(meta) and h.count(trader.PREOPEN) == 1:
+        h = h.replace(trader.PREOPEN, trader.PREOPEN_OH)
+    if session and last_look_line_of(meta) and is_last_look(now, cadence_of(meta), d) and h.count(trader.DELAYED) == 1:
+        h = h.replace(trader.DELAYED, trader.DELAYED + " " + last_look_text(d, has_next_look(meta, d)))
+    return h
 
 
 def range_line_of(meta):
@@ -745,6 +1007,15 @@ def switch_bad(meta):
     if "cadence" in meta and cadence_of(meta) != meta["cadence"]:
         out.append(f"cadence {meta['cadence']!r} is not used; the sleeve looks every {cadence_of(meta)} minutes "
                    "(15 or 30; a Claude sleeve stays at 30)")
+    for key, on in (("outside_hours", outside_hours_of), ("premarket", premarket_of), ("last_look_line", last_look_line_of),
+                    ("weekend_step", weekend_step_of)):    # Week 8: text B, the Claude sleeves included
+        if key in meta and bool(meta[key]) != on(meta):
+            out.append(f"{key} {meta[key]!r} is not used: only true, on a text-B sleeve")
+    if "last_day" in meta and last_day_of(meta) is None:
+        out.append(f"last_day {meta['last_day']!r} is not used: a date as YYYY-MM-DD")
+    if "system_block" in meta and system_block_of(meta) is None:
+        out.append(f"system_block {meta['system_block']!r} is not used: a key of trader.SYSTEM_BLOCKS "
+                   f"({sorted(trader.SYSTEM_BLOCKS) or 'none yet'}), on a text-B sleeve")
     for key, on in (("next_look", next_look_of), ("range_line", range_line_of)):
         if key in meta and bool(meta[key]) != on(meta):
             out.append(f"{key} {meta[key]!r} is not used: only true, on a text-B sleeve that is not a Claude sleeve")
@@ -759,8 +1030,9 @@ def switch_bad(meta):
             out.append(f"final_line is not set on an Inkling sleeve, so the default {agent.FINAL_LINE!r} applies")
     if "forced_mode" in meta and inkling.is_inkling(meta.get("model")):
         out.append(f"forced_mode {meta['forced_mode']!r} is ignored on an Inkling sleeve (its submit is opened by tool_choice)")
-    if "base_model" in meta and base_model_of(meta) != meta["base_model"]:
-        out.append(f"base_model {meta['base_model']!r} is ignored: only a base-weight gpt-oss sleeve takes one, naming {BASE} or a variant of it")
+    if "base_model" in meta and base_model_of(meta) != meta["base_model"] and trained_base_of(meta) != meta["base_model"]:
+        out.append(f"base_model {meta['base_model']!r} is ignored: only a base-weight gpt-oss sleeve takes one, naming {BASE} or a variant of it"
+                   " (a checkpoint sleeve may name a variant as its trained base, for its context)")
     if "context" in meta and context_of(meta) != meta["context"]:
         out.append(f"context {meta['context']!r} is not used; the look's context is {context_of(meta)}")
     for key, good, want in (("forced_mode", lambda v: v in agent.FORCED_MODES, f"one of {list(agent.FORCED_MODES)}"),
@@ -780,6 +1052,327 @@ def finish(now, name, *a, **k):
         log(f"{name}: look record failed: " + traceback.format_exc()[-300:])
 
 
+# ------------------------------------------------------------------ place_failed (Week 8, 29 Nov)
+# Fri 27 Nov: two link drops made PaperWorld.act raise at its quote read, after the sleeve's cancels and before any order
+# was tried. Six decisions (37 orders) were never placed, act's own notes were lost, and live.log said nothing.
+# What can make act raise: paper.place and paper.cancel catch every broker error and write it as an error row, and act's
+# other broker reads sit inside a try. So the link can make act raise only at its quote read (stage "quotes"), or on the
+# Claude path at the connect or the world's setup before act; no order was tried then. Any other raise is a fault at the
+# desk (a ledger write, a code error). act records which decided orders it refused with its own note, the rows paper.place
+# returned for each decided order (act_rows, by index) and the one it was placing (act_at); gw.place and gw.cancel raise only
+# before placeOrder and cancelOrder, so an error row was not sent, and a row whose wait ran out may have been.
+# When act raises: the look record gets place_failed, live.log a line, and the next look that builds a state is told once,
+# in its goal block right after its own notes (its orders, positions and fills are below the lines), in the Trading Model
+# Researcher's words (27 and 29 Nov): the link's form for a link raise, the desk's form for any other.
+PF_NONE = ("At your last look ({when}) the link to the broker failed before your orders were sent. None of these was placed, "
+           "none is working and nothing filled from them: {orders}. Your notes from that look were written before the failure.")
+PF_HEAD = "At your last look ({when}) the link to the broker failed part way."
+PF_DESK_NONE = ("At your last look ({when}) a fault in the trading desk's software stopped your orders before any was sent. "
+                "None of these was placed, none is working and nothing filled from them: {orders}. Your notes from that look "
+                "were written before the fault.")
+PF_DESK_HEAD = "At your last look ({when}) a fault in the trading desk's software stopped the placing of your orders part way."
+PF_PART = "These orders were not sent: {orders}."
+PF_OTHERS = "The others are in your orders and fills below."      # the link's form only (unreachable: see place_failed)
+PF_MAY = "These may not have been sent: {orders}. Any that were sent are in your orders and fills below."   # the link's
+# The desk's three forms, chosen by where act stopped, never by the counts (the Researcher's DESK_WORDS.md, 30 Nov): A, no
+# order tried (PF_DESK_NONE); B, the placing (PF_DESK_HEAD); C, the notes write lost on both tries (PF_DESK_NOTES). B and C
+# end with PF_DESK_TAIL, true of a sent, filled, refused, desk-refused and never-sent order alike.
+PF_DESK_NOTES = ("At your last look ({when}) a fault in the trading desk's software came after it had handled every order you "
+                 "decided, and the desk's own notes on that look were lost: if one of those orders was refused, the refusal "
+                 "may not be shown below.")
+PF_DESK_MAY = "These may not have been sent: {orders}."
+PF_DESK_LOST = ("The desk's own notes on that look were lost: if an order you decided at that look was refused, the refusal "
+                "may not be shown below.")   # form B when act's notes were lost too (the wrapper's write failed), after the
+                                             # lists (the Researcher's words, 30 Nov: "those orders" would point at the lists)
+PF_DESK_TAIL = ("Of the orders you decided at that look, one is working only if it is in your orders below, and one has filled "
+                "only if its fill is listed below.")
+# The cancel lines, both forms. Their tail holds also for a cancel of an order that had ended and been reported at an
+# earlier look, which is shown nowhere below (the Researcher, 30 Nov: "that order is shown below as it stands now" was false).
+PF_CANCEL_NOT = ("Your cancel of {ref}{order} did not reach the broker. If that order is still working, it is in your orders "
+                 "below.")
+PF_CANCEL_MAY = ("Your cancel of {ref}{order} was sent and not confirmed; it may not have reached the broker. If that order is "
+                 "still working, it is in your orders below.")
+PF_CANCEL_FLIGHT = ("Your cancel of {ref}{order} may not have been sent. If that order is still working, it is in your orders "
+                    "below.")    # the desk's form: the cancel in flight when act raised at its cancels (no row; nothing tells
+                                 # a raise before gw.cancel from one after it)
+PF_CAP = 12                                 # orders listed, then "and {n} more"
+PF_DONE = {"Cancelled", "ApiCancelled", "Inactive", "Filled", "PendingCancel"}   # a cancel that reached the broker
+PF_ORDINARY = ("not an open order", "is not an order of this sleeve")             # a cancel refused as on any day (act's note)
+PF_REFUSED = (None, "Cancelled", "Inactive", "ApiCancelled")    # act's own refusal test: its note says so; no line here
+PF_UNACKED = ("", "?", "Unknown", "PendingSubmit", "ApiPending", "PreCancelled")   # no acknowledgement: may have been sent
+PF_BEFORE = ("connect", "setup", "cancels", "checks", "quotes", "book")   # stages at which act had tried no order
+PF_FILE = LIVE / "place_failed.json"        # {sleeve: [lines]}: shown once, at the sleeve's next look that builds a state
+
+
+def _pf_link(err, stage):
+    """Whether act's raise was the link to the broker: a GatewayError before any order was tried (the quote read, or the
+    Claude path's connect or setup)."""
+    return stage in ("quotes", "connect", "setup") and type(err).__name__ == "GatewayError"
+
+
+def _pf_order_text(o):
+    """An order as the sleeve wrote it: 'SELL 20 SNDK MKT', 'BUY 20 SNDK STP 72.50 GTC close_only'."""
+    def num(v):
+        try:
+            return f"{float(v):.2f}"
+        except (TypeError, ValueError):
+            return str(v)
+    try:
+        typ = trader.tools.order_type(o.get("type", "")) or str(o.get("type") or "").upper()
+    except Exception:                       # noqa: BLE001
+        typ = str(o.get("type") or "").upper()
+    parts = [str(o.get("action") or "").upper(), str(o.get("quantity", "")), str(o.get("symbol") or "").upper().strip(), typ]
+    if typ in ("STP", "STP LMT") and o.get("stop") is not None:
+        parts.append(num(o["stop"]))
+    if typ in ("LMT", "STP LMT", "LOC") and o.get("limit") is not None:
+        parts.append(num(o["limit"]))
+    if typ == "TRAIL" and o.get("trail_percent") is not None:
+        try:
+            parts.append(f"{float(o['trail_percent']):g}%")
+        except (TypeError, ValueError):
+            parts.append(f"{o['trail_percent']}%")
+    if o.get("tif"):
+        parts.append(str(o["tif"]).upper())
+    for flag in ("close_only", "outside_hours"):   # as bare words when the sleeve wrote them (the Researcher, 29 Nov)
+        v = o.get(flag)
+        if v is True or (isinstance(v, str) and v.strip().lower() == "true"):
+            parts.append(flag)
+    return " ".join(p for p in parts if p)
+
+
+def _pf_list(items):
+    more = len(items) - PF_CAP
+    return "; ".join(items[:PF_CAP]) + (f"; and {more} more" if more > 0 else "")
+
+
+def act_info(world):
+    """What act recorded about its own steps (trader.PaperWorld.act), for place_failed; None without a world."""
+    if world is None:
+        return None
+    return {"refused": set(getattr(world, "act_refused", ()) or ()), "rows": dict(getattr(world, "act_rows", {}) or {}),
+            "at": getattr(world, "act_at", None), "order": list(getattr(world, "act_order", ()) or ()),
+            "notes_added": bool(getattr(world, "_notes_added", False)),   # act's notes reached notes.json (either try)
+            "notes": len(getattr(world, "act_notes", ()) or ())}
+
+
+def _pf_row(r):
+    """One placed row's sort: 'sent', 'not_sent' (an error row: raised before placeOrder), 'may_not' (no
+    acknowledgement) or 'refused' (IBKR refused it; act's own note says so)."""
+    if r.get("held"):
+        return "sent"                       # held at the desk: it is in the sleeve's orders
+    if r.get("error"):
+        return "not_sent"
+    res = r.get("result") or {}
+    st = res.get("status", "?")
+    if st in PF_REFUSED:
+        return "refused"
+    if st in PF_UNACKED or any(str(m).startswith("No acknowledgement") for m in res.get("messages") or []):
+        return "may_not"
+    return "sent"
+
+
+def place_failed(name, call, mark, now, err, stage=None, act=None, rows=None):
+    """Sort a submit whose act raised (see the block comment above) into the look record's place_failed, with the next
+    look's lines. mark: paper.now_iso() just before act (cancels are read from orders.jsonl rows since it); act: act_info.
+    Never raises: a failure here costs the lines, not the look."""
+    try:
+        link = _pf_link(err, stage)
+        act = act or {}
+        refused, act_rows, at, order = act.get("refused") or set(), act.get("rows") or {}, act.get("at"), act.get("order") or []
+        pos = {i: n for n, i in enumerate(order)}
+        place = (call or {}).get("place") or []
+        before = stage in PF_BEFORE or stage is None    # act tried no order
+        lost = bool(act.get("notes")) and not act.get("notes_added")   # act's notes reached neither write: its refusal
+        not_sent, may_not, sent, by_desk, by_ibkr = [], [], 0, 0, 0     # notes are shown nowhere
+        cut = False                 # act stopped before taking up every decided order: one at or after act_at has no row
+        for i, o in enumerate(place):
+            if i in refused and not (lost and before):  # refused at the desk with its own note (act_notes), a non-object
+                by_desk += 1                            # item included; with the note lost and no order tried, it is
+                continue                                # listed as not placed, which is true of it too
+            try:
+                text = _pf_order_text(o)
+            except Exception:               # noqa: BLE001
+                text = str(o)[:80]
+            if before:
+                not_sent.append(text)       # act tried no order
+                continue
+            rs = act_rows.get(i) or []
+            if not rs:
+                p, a = pos.get(i), pos.get(at)
+                if a is not None and p == a:
+                    may_not.append(text)    # the raise came inside its own place (the row's append): may have gone
+                    cut = True
+                elif a is not None and p is not None and p > a:
+                    not_sent.append(text)   # after the raise: never tried
+                    cut = True
+                else:
+                    by_desk += 1            # passed over by act's checks with its own note
+                continue
+            kind = _pf_row(rs[-1])
+            if kind == "sent":
+                sent += 1
+            elif kind == "refused":
+                by_ibkr += 1
+            else:
+                (not_sent if kind == "not_sent" else may_not).append(text)
+        rows = rows if rows is not None else paper.read(paper.ORDERS)
+        t0 = datetime.fromisoformat(mark)
+        mine = [r for r in rows if r.get("sleeve") == name and r.get("time")]
+        cancels = {}                        # ref -> its cancel rows since the mark, in order: act cancels once per listing
+        for r in mine:
+            if "cancel" in r and not r.get("by") and datetime.fromisoformat(r["time"]) >= t0:
+                cancels.setdefault(str(r["cancel"]), []).append(r)
+        parts, prior = {}, {}               # ref -> [action, quantity, symbol, type] as the broker last took it
+        for r in mine:
+            if "action" in r and r.get("ref"):
+                parts[r["ref"]] = [r["action"], r.get("quantity"), r["symbol"], r.get("order_type")]
+            elif r.get("release") in parts and r.get("quantity") is not None:
+                ref = r["release"]          # paper.release writes a row before its call, then one with the answer
+                if "result" not in r and not r.get("error"):
+                    prior.setdefault(ref, parts[ref][1])
+                    parts[ref][1] = r["quantity"]
+                elif r.get("error") or (r.get("result") or {}).get("status") in PF_REFUSED:
+                    parts[ref][1] = prior.pop(ref, parts[ref][1])   # refused or never sent: the size as before
+                else:
+                    prior.pop(ref, None)
+                    parts[ref][1] = r["quantity"]
+            elif r.get("modify") in parts and r.get("quantity") is not None and not r.get("error")                     and (r.get("result") or {}).get("modified") is True:
+                parts[r["modify"]][1] = r["quantity"]
+        c_not, c_may, c_flight, c_unknown, missing, c_seq = [], [], [], [], 0, []   # c_seq: the lines in the sleeve's order
+        tries, used = {}, {}                # ref -> each listed try's outcome, in the listed order (act's order)
+        for ref in (str(x) for x in ((call or {}).get("cancel") or [])):
+            rs, k = cancels.get(ref) or [], used.get(ref, 0)
+            if k < len(rs):                 # this try's own row (the review, 30 Nov: the first row judged every try)
+                used[ref], r = k + 1, rs[k]
+                if r.get("held"):
+                    o = "done"
+                elif r.get("error"):        # gw.cancel raises only before cancelOrder
+                    o = "done" if any(x in str(r["error"]) for x in PF_ORDINARY) else "not"
+                else:
+                    o = "done" if (r.get("result") or {}).get("status") in PF_DONE else "may"   # sent, not confirmed
+            else:                           # never tried, except the one in flight when act raised at its cancels
+                missing += 1
+                o = "flight" if stage == "cancels" and missing == 1 else "never"
+            tries.setdefault(ref, []).append(o)
+        for ref, os_ in tries.items():      # one line a ref (listed twice is one cancel), from its furthest try
+            if "done" in os_:               # reached the broker, an ordinary refusal, or held: no line
+                continue
+            if "may" in os_:
+                c_may.append(ref)
+                c_seq.append((PF_CANCEL_MAY, ref))
+            elif "flight" in os_:          # no row: it may or may not have gone
+                c_flight.append(ref)
+                c_seq.append((PF_CANCEL_FLIGHT, ref))
+            elif "not" in os_ or ref in parts:   # an error before cancelOrder, or never tried on an order of this
+                c_not.append(ref)           # sleeve's: it stands as it was
+                c_seq.append((PF_CANCEL_NOT, ref))
+            else:
+                c_unknown.append(ref)       # never tried, not an order of this sleeve's in the ledger: no line
+        g = lambda q: f"{q:g}" if isinstance(q, (int, float)) and not isinstance(q, bool) else str(q)
+        desc = {ref: f"{a} {g(q)} {s} {t}" for ref, (a, q, s, t) in parts.items()}
+        when = f"{now:%a %d %b %H:%M} ET"
+        lists = lambda: ((" " + PF_PART.format(orders=_pf_list(not_sent)) if not_sent else "")
+                         + (" " + PF_DESK_MAY.format(orders=_pf_list(may_not)) if may_not else ""))
+        lines, form = [], None
+        if link:                            # a link raise comes before any order is tried (_pf_link), so only PF_NONE
+            if not_sent or may_not:         # prints; the part-way branch stays for safety
+                if not sent and not may_not:
+                    form, s = "link", PF_NONE.format(when=when, orders=_pf_list(not_sent))
+                else:
+                    form, s = "link part", PF_HEAD.format(when=when)
+                    if not_sent:
+                        s += " " + PF_PART.format(orders=_pf_list(not_sent))
+                    if sent:
+                        s += " " + PF_OTHERS
+                    if may_not:
+                        s += " " + PF_MAY.format(orders=_pf_list(may_not))
+                lines.append(s)
+        elif before:                        # A: no order tried; a submit of cancels only has no order line
+            if not_sent:
+                form = "A"
+                lines.append(PF_DESK_NONE.format(when=when, orders=_pf_list(not_sent)))
+        elif stage == "placing" and cut:   # B: act stopped before taking up every decided order (by where act stopped,
+            form = "B"                      # never by the counts: DESK_WORDS.md; the review of 30 Nov)
+            lines.append(PF_DESK_HEAD.format(when=when) + lists() + (" " + PF_DESK_LOST if lost else "")
+                         + " " + PF_DESK_TAIL)
+        elif stage in ("placing", "notes"):   # every decided order taken up (a row, or the desk's refusal): "part way" is
+            if lost and place:              # not true. C when act's notes were lost on both tries with an order decided;
+                form = "C"                  # else none: the kept notes tell each error (the Researcher, 30 Nov)
+                lines.append(PF_DESK_NOTES.format(when=when) + lists() + " " + PF_DESK_TAIL)
+        # any other stage ("after placing", the close_only recheck): every order handled and the notes kept: no order line
+        lines += [tpl.format(ref=ref, order=f" ({desc[ref]})" if ref in desc else "") for tpl, ref in c_seq]
+        return {"error": f"{type(err).__name__}: {str(err)[:200]}", "stage": stage, "link": link, "form": form,
+                "decided": len(place), "sent": sent, "not_sent": not_sent, "may_not": may_not,   # for the Researcher's
+                "refused_by_desk": by_desk, "refused_by_ibkr": by_ibkr, "notes_lost": lost,      # read first
+                "cancels_not_reached": c_not, "cancels_unconfirmed": c_may, "cancels_in_flight": c_flight,
+                "cancels_not_this_sleeves": c_unknown, "lines": lines}
+    except Exception as e:                  # noqa: BLE001
+        return {"error": f"{type(err).__name__}: {str(err)[:200]}", "stage": stage,
+                "sort_failed": f"{type(e).__name__}: {str(e)[:200]}", "lines": []}
+
+
+def pf_add(name, lines):
+    """Keep place_failed lines for the sleeve's next look that builds a state."""
+    if not lines:
+        return
+    d = paper._read_json(PF_FILE, {})
+    d.setdefault(name, []).extend(lines)
+    paper._write_json(PF_FILE, d, indent=1)
+
+
+def pf_clear(name, lines):
+    """Drop the lines a recorded look showed (each once), so they are shown once. Never raises."""
+    try:
+        d = paper._read_json(PF_FILE, {})
+        left = list(d.get(name) or [])
+        for x in lines or []:
+            if x in left:
+                left.remove(x)
+        d[name] = left
+        paper._write_json(PF_FILE, d, indent=1)
+    except Exception:                       # noqa: BLE001 - a failure costs a second showing, never the record
+        log(f"{name}: place_failed lines not cleared: " + traceback.format_exc()[-300:])
+
+
+def pf_take(name, commit=True):
+    """The sleeve's place_failed lines (commit: taken; the look build reads them with commit False, and record_look
+    clears those it showed). Never raises: a failure costs the lines."""
+    try:
+        d = paper._read_json(PF_FILE, {})
+        out = list(d.get(name) or [])
+        if commit and out:
+            d[name] = []
+            paper._write_json(PF_FILE, d, indent=1)
+        return out
+    except Exception:                       # noqa: BLE001
+        log(f"{name}: place_failed lines could not be read: " + traceback.format_exc()[-300:])
+        return []
+
+
+def place_failed_note(name, pf, dry_run=False):
+    """live.log's line for a place_failed record, and its lines kept for the next look. Never raises."""
+    try:
+        if "sort_failed" in pf:
+            log(f"{name}: placing failed ({pf['error']}) at {pf.get('stage')}; the orders could not be sorted ({pf['sort_failed']})")
+        else:
+            log(f"{name}: placing failed ({pf['error'][:120]}) at {pf.get('stage')}, {'the link' if pf['link'] else 'the desk'}: "
+                f"{len(pf['not_sent'])} of {pf['decided']} orders not sent, {len(pf['may_not'])} may not have been sent, "
+                f"{pf['sent']} sent; {len(pf['cancels_not_reached'])} cancels did not reach the broker, "
+                f"{len(pf['cancels_unconfirmed'])} not confirmed, {len(pf.get('cancels_in_flight') or [])} in flight; "
+                f"form {pf.get('form') or 'none'}{', act notes lost' if pf.get('notes_lost') else ''}")
+    except Exception:                       # noqa: BLE001
+        pass
+    if not dry_run and pf.get("lines"):
+        try:
+            pf_add(name, pf["lines"])
+        except Exception as e:              # noqa: BLE001 - the lines stay in the look record
+            pf["lines_not_written"] = f"{type(e).__name__}: {str(e)[:200]}"
+            try:
+                log(f"{name}: place_failed lines not kept for the next look ({pf['lines_not_written']})")
+            except Exception:               # noqa: BLE001
+                pass
+
+
 def words_of(words):
     """(system text hash, tool words hash) for the look record (the Researcher, 20 Nov: nothing in a record showed that twins
     read the same words): sha256 of the system text, inkling.words_sha of the tools offered; None for what is not given."""
@@ -789,11 +1382,15 @@ def words_of(words):
             inkling.words_sha(offered) if offered else None)
 
 
-def record_look(now, name, meta, text, st, call, trace, notes, table_rows, dry_run, cost=None, secs=None, words=None):
+def record_look(now, name, meta, text, st, call, trace, notes, table_rows, dry_run, cost=None, secs=None, words=None,
+                place_failed=None, look_context=None, served_base=None):
     if not dry_run:                     # first: later looks read these two, and the rest is only the record
         save_memo(name, now, call, meta["model"])
         if not call:                    # no decision, so the next look's "Since your last decision" must repeat what this one was told
             paper.add_notes(name, st["events"])
+        if call and st.get("place_failed_lines"):   # Week 8: the lines this look showed are shown once, by a look that
+            pf_clear(name, st["place_failed_lines"])   # decided: a look with no decision keeps them for the next one, as
+                                                       # it keeps the memo and the events (the review and the Researcher, 30 Nov)
     out_dir = LIVE / now.date().isoformat()
     out_dir.mkdir(parents=True, exist_ok=True)
     summ = research_summary(trace, call, table_rows)
@@ -805,9 +1402,13 @@ def record_look(now, name, meta, text, st, call, trace, notes, table_rows, dry_r
            "shock_cap": trader.shock_cap_of(meta), "max_gross": trader.max_gross_of(meta), "max_calls": trader.max_calls_of(meta),
            "forced_mode": forced_mode_of(meta), "final_line": final_line_of(meta), "own_limit": trader.own_limit_of(meta),
            "regime_line": bool(meta.get("regime_line")), "regime_text": regime.shown(text) if meta.get("regime_line") else None,
-           "text": trader.text_of(meta), "base_model": base_model_of(meta), "context": context_of(meta),
+           "text": trader.text_of(meta), "base_model": base_model_of(meta),
+           "context": look_context if look_context is not None else context_of(meta), "served_base": served_base,
+           "trained_base": trained_base_of(meta),   # 30 Nov: with "context" and "served_base", a fallback is countable
            "cadence": cadence_of(meta), "next_look": next_look_of(meta), "range_line": range_line_of(meta),
-           "system_sha": words_of(words)[0], "tools_sha": words_of(words)[1]}
+           "outside_hours": outside_hours_of(meta), "premarket": premarket_of(meta), "last_look_line": last_look_line_of(meta),
+           "weekend_step": weekend_step_of(meta), "system_block": meta.get("system_block"),
+           "system_sha": words_of(words)[0], "tools_sha": words_of(words)[1], "place_failed": place_failed}
     (out_dir / f"{name}-{now:%H%M}.json").write_text(json.dumps(rec, indent=1, default=float), encoding="utf-8")
     if not dry_run:
         paper.append(LIVE / "research.jsonl", {"time": rec["time"], "sleeve": name, "max_calls": rec["max_calls"],
@@ -908,7 +1509,11 @@ def look(dry_run=False, only=None, marked=False):
         end_marker()
 
 
+_SLOT = {}   # Week 8 (review): the scheduled look's time, set by loop() just before the job and read once by _look
+
+
 def _look(dry_run=False, only=None):
+    slot = _SLOT.pop("slot", None)        # None for a look run by hand: its start time stands in
     now = datetime.now(ET)
     today = now.date()
     sleeves = {k: v for k, v in paper.sleeves().items() if not only or k in only}
@@ -939,8 +1544,8 @@ def _look(dry_run=False, only=None):
     close = close_time(today)
     session = dtime(9, 30) <= now.time() < close
     day = f"Date: {today.isoformat()} ({today.strftime('%A')}), {now:%H:%M} ET."
-    header = (f"{day} The market is open until {close:%H:%M} ET; prices are delayed about 15 minutes. Orders you submit now work immediately."
-              if session else f"{day} Before the open. Orders you submit now work from the 09:30 open.")
+    header = (f"{day} The market is open until {close:%H:%M} ET; {trader.DELAYED} Orders you submit now work immediately."
+              if session else f"{day} Before the open. {trader.PREOPEN}")   # the constants sleeve_header replaces
     claude_jobs, gptoss_jobs, claude_out = [], [], {}
     try:
         rate_line = rates.line(now)                 # the same facts for every sleeve at this look
@@ -959,10 +1564,17 @@ def _look(dry_run=False, only=None):
                                                 client=MCP_CLIENTS[lane], ml_tool=meta.get("ml_tool"),
                                                 max_gross=trader.max_gross_of(meta), sleeve_value=st["value"],
                                                 text=trader.text_of(meta), check_ctx=check_ctxs.get(name) if claude_checks else None,
-                                                max_calls=trader.max_calls_of(meta))
+                                                max_calls=trader.max_calls_of(meta), outside_hours=outside_hours_of(meta),
+                                                book=st.get("book"))
             except Exception:
                 call, trace = None, [{"error": traceback.format_exc()[-1500:]}]
             claude_out[name] = call, trace, time.time() - t0
+            try:                            # ML5: the tool server's lost-line notes (agent.BOOK_LOG), into live.log
+                bl = LIVE / today.isoformat() / f"{name}-{now:%H%M}" / agent.BOOK_LOG
+                for line in (bl.read_text(encoding="utf-8").splitlines() if bl.exists() else []):
+                    log(f"{name}: forecast tool: {line}")
+            except Exception:               # noqa: BLE001
+                pass
 
     workers = [threading.Thread(target=run_claude, args=(lane,), daemon=True) for lane in range(len(MCP_CLIENTS))]
     if session and now.time() < dtime(9, 31):   # the opening auction's fills are reported 09:30:05-09:30:20. On 6 Nov
@@ -977,6 +1589,27 @@ def _look(dry_run=False, only=None):
         if not dry_run:                     # close_only orders the position no longer covers (Clayton, 17 Nov): cancelled
             co_all(gw, sleeves, rows=co_rows)   # now, newest first, so this look's state shows it and the note says why
         specs = tools.available(gw)
+        at_slot = datetime.combine(today, slot, tzinfo=ET) if slot is not None else now   # the scheduled look (review)
+        # Thu 3 Dec (checks.QUOTE_WORDS): the look's quote reads on client 10 are kept with their read time for the
+        # checks' prices; detached when the look ends (registered first, so it runs after the what-if connections close)
+        qcache = checks.QuoteCache() if checks.QUOTE_WORDS else None
+        if qcache is not None:
+            qcache.attach(gw)
+            whatif_hold.callback(checks.QuoteCache.detach, gw)
+        pm_rows = None                      # Week 8: pre-market prices, before the open, for sleeves with "premarket"
+        if not session and any(premarket_of(m) for m in sleeves.values()):
+            try:                            # a failure costs the pre-market lines, never the look
+                names, t0 = set(premarket.INDEX), time.time()
+                for name, m in sleeves.items():
+                    if premarket_of(m):
+                        names |= set(paper.book(name)["positions"])
+                pm_rows = premarket.fetch(gw, names, today)
+                log(f"pre-market quotes: {len(pm_rows)} rows, "
+                    f"{sum(1 for r in pm_rows.values() if premarket.trade_today(r, today))} with a trade today, "
+                    f"futures {premarket.front_month(today)}, {time.time() - t0:.0f}s")
+            except Exception:               # noqa: BLE001
+                pm_rows = None
+                log("pre-market quotes failed: " + traceback.format_exc()[-300:])
         live, qqq_quote = None, None
         if session:
             held = set()
@@ -1009,6 +1642,11 @@ def _look(dry_run=False, only=None):
             link, claude_checks = open_whatif()
             if link is not None:
                 whatif_hold.callback(link.gw.close)
+                if qcache is not None:      # the checks' own reads: client 20, one connection a look (the Owner, 1 Dec)
+                    qgw = open_checkquote()
+                    if qgw is not None:
+                        qcache.reader = qgw
+                        whatif_hold.callback(qgw.close)
             acct_link = link if link is not None else checks.Link(gw)   # account() and positions() on one connection
             acct_info = {"account": read_account(acct_link, gw), "sleeves": n_all}
             if acct_info["account"] is not None:    # no line figures, no clause; a failure leaves the clause out
@@ -1020,31 +1658,53 @@ def _look(dry_run=False, only=None):
             world.dry_run, world.log = dry_run, log
             world.OWN_LIMIT = trader.own_limit_of(meta)     # the look-start settings, as the system text, check and record
             world.RANGE_LINE = range_line_of(meta)          # Week 7: the range line, sleeves.json "range_line"
+            world.OUTSIDE_HOURS = outside_hours_of(meta)    # Week 8: the order field (act refuses it without the switch)
+            hdr = sleeve_header(header, meta, at_slot, today, session)
+            if pm_rows is not None and premarket_of(meta):
+                missing = [s for s in paper.book(name)["positions"] if s not in pm_rows]
+                if missing:                 # a name booked after the look's fetch (a fill at the catch-up)
+                    pm_rows.update(premarket.fetch(gw, missing, today, futures=False))
+                world.PREMARKET = {"rows": pm_rows, "today": today}
+                iline, irec = premarket.index_line(pm_rows, today)
             if trader.text_of(meta) == "B":
                 world.ACCOUNT = acct_info
-            text, st, feats = trader.state_text(world, data, d, header=header, live=live, book=bool(meta.get("risk_line")),
+            text, st, feats = trader.state_text(world, data, d, header=hdr, live=live, book=bool(meta.get("risk_line")),
                                                 cash_clause=trader.text_of(meta) == "B")   # Clayton, 14 Nov: text B only
             if trader.text_of(meta) == "B" and (link is not None or claude_checks):
                 try:                        # a failure costs this sleeve's check tool, never the look
                     check_ctxs[name] = checks.context(st, feats, live, n_all, len(sleeves), sleeve=name,
                                                       own_limit=trader.look_limit(trader.own_limit_of(meta)),
                                                       marks=trader.own_limit_of(meta) is not None)
+                    if qcache is not None and str(meta.get("model", "")).startswith("claude-"):
+                        check_ctxs[name]["quote_rows"] = qcache.snapshot()   # its MCP process reads check.json, not the cache
                 except Exception:           # noqa: BLE001
                     log(f"{name}: check_orders off for this look: " + traceback.format_exc()[-200:])
             ml = bool(meta.get("ml"))           # the ML arm: the same model plus the forecast tool (forecast.py)
             sp = specs + ([ml_tools.module(meta.get("ml_tool")).SPEC] if ml else [])
+            if book_module(meta) is not None:   # ML5 (30 Nov): the forecast tool's book line, drawn from this state; the
+                st["book"] = book_for(name, meta, st, today, close, at_slot)   # record's "state" keeps it
             # no today: the models aren't told of the Monday close; NAV counts cash and holdings (Clayton, 26 Oct)
             goal = trader.goal_line(meta["start_cash"], st["value"], sessions_left(today))
+            if pm_rows is not None and premarket_of(meta):
+                st["premarket_index"] = irec
+                if iline:                   # right after the date line (live_user puts the goal block there)
+                    goal = iline + "\n" + goal
             goal += f"\n{rate_line}" if rate_line else ""
             if meta.get("regime_line") and regime_text:     # directly after the Rates line
                 goal += f"\n{regime_text}"
-            text = trader.live_user(text, goal, load_memo(name), steps=trader.live_steps(ml, probs=trader.text_of(meta) == "A"))
+            wk = (weekend_text(today) if session and weekend_step_of(meta) and is_last_look(at_slot, cadence_of(meta), today)
+                  else None)
+            st["place_failed_lines"] = pf_take(name, commit=False)   # Week 8: after its own notes; record_look clears them
+            text = trader.live_user(text, goal, load_memo(name), steps=trader.live_steps(ml, probs=trader.text_of(meta) == "A",
+                                                                                          weekend=wk),
+                                    after_notes=st["place_failed_lines"])
             rows, _ = data.table_rows(d, extra=world.symbols_in_play())
             system = trader.live_system(meta["start_cash"], today, ml=ml, ml_tool=meta.get("ml_tool"),
                                         kelly=bool(meta.get("kelly_prompt")), max_gross=trader.max_gross_of(meta),
                                         own_limit=trader.own_limit_of(meta), cadence=cadence_of(meta),
                                         close=close_time(today) if trader.text_of(meta) == "B" else None,
-                                        next_look=next_look_of(meta))
+                                        next_look=next_look_of(meta), outside_hours=outside_hours_of(meta),
+                                        block=system_block_of(meta))
             world.gw = gw                   # orders() snapshot for the state only; act() and the rest on client 10 itself
             return world, text, st, system, rows, sp
 
@@ -1091,47 +1751,62 @@ def _look(dry_run=False, only=None):
                 return
             model, t0 = meta["model"], time.time()
             call, trace, prefill, sampled, notes = None, [], 0, 0, []
-            submit_tool = trader.TOOL_LIVE_PROBS if trader.text_of(meta) == "A" else trader.TOOL_LIVE
+            act_mark, acted, pf = None, False, None   # place_failed (Week 8): set when act starts, and when it returns
+            look_ctx, served = None, None   # 30 Nov: a checkpoint's declared trained base, checked (look_context)
+            submit_tool = submit_tool_of(meta)
             offered = None                  # the tools this look offers, for the record's words hash (20 Nov)
             try:                            # an error ends this sleeve's look only; the rest and the Claude orders go on
                 sampler = lambda svc, m=model: (svc.create_sampling_client(base_model=base_model_of(meta)) if m in ("base", BASE)
                                                 else svc.create_sampling_client(model_path=m))
                 renew = lambda: sampler(tinker.ServiceClient(project_id=PROJECT_ID, user_metadata={"purpose": "live"}))
                 ctx = check_ctxs.get(name) if link is not None else None
-                checker = (lambda args, c=ctx: checks.check(link, args, c, log=lambda m: log(f"{name}: {m}"))) if ctx else None
+                checker = ((lambda args, c=ctx: checks.check(link, args, c, log=lambda m: log(f"{name}: {m}"), quotes=qcache))
+                           if ctx else None)
                 if checker is not None:     # 18 Nov: agent._estimate allows for the check's exposure-limit line
                     checker.own_limit = ctx.get("own_limit")
-                offered = sp + ([checks.CHECK_SPEC] if checker else []) + [submit_tool]
+                offered = sp + ([checks.spec_for(submit_tool)] if checker else []) + [submit_tool]
                 if inkling.is_inkling(model):   # Inkling-Small through Tinker's OpenAI-compatible endpoint (20 Nov)
                     call, trace, prefill, sampled = inkling.look(
                         gw, system, text, sp, effort=effort(meta), ml_tool=meta.get("ml_tool"), lock=research,
-                        submit_tool=(trader.TOOL_LIVE_PROBS if trader.text_of(meta) == "A" else trader.TOOL_LIVE),
+                        submit_tool=submit_tool,
                         sleeve_value=st["value"], look_key=(name, now.isoformat()), checker=checker,
                         final_line=final_line_of(meta), max_calls=trader.max_calls_of(meta), model=model,
-                        context=inkling.context_of(meta))
+                        context=inkling.context_of(meta), book=st.get("book"))
                 else:
-                    call, trace, prefill, sampled = agent.gptoss_look(sampler(service), gw, system, text, today.isoformat(), sp,
+                    smp = sampler(service)
+                    look_ctx, served = look_context(name, meta, smp)
+                    call, trace, prefill, sampled = agent.gptoss_look(smp, gw, system, text, today.isoformat(), sp,
                                                                       effort(meta), renew=renew, ml_tool=meta.get("ml_tool"),
                                                                       lock=research, sleeve_value=st["value"], look=(name, now.isoformat()),
-                                                                      submit_tool=(trader.TOOL_LIVE_PROBS if trader.text_of(meta) == "A"
-                                                                                   else trader.TOOL_LIVE), checker=checker,
+                                                                      submit_tool=submit_tool, checker=checker,
                                                                       max_calls=trader.max_calls_of(meta),
                                                                       forced_mode=forced_mode_of(meta), final_line=final_line_of(meta),
-                                                                      context=context_of(meta))
+                                                                      context=look_ctx, book=st.get("book"))
                 if call and not dry_run:
                     with ledger:
+                        act_mark = paper.now_iso()
                         notes = world.act(call)
+                        acted = True
             except Exception as e:
                 if hasattr(e, "inkling_trace"):     # an Inkling look that raised keeps what it had done and paid for
                     trace, (prefill, sampled) = list(e.inkling_trace), e.inkling_cost
                 trace = trace + [{"error": traceback.format_exc()[-1500:]}]
+                if act_mark is not None and not acted:  # act raised: sort the decision and tell the next look (Week 8)
+                    notes = list(getattr(world, "act_notes", None) or [])
+                    try:                    # never costs the look record
+                        with ledger:
+                            pf = place_failed(name, call, act_mark, now, e, getattr(world, "act_stage", None), act_info(world))
+                            place_failed_note(name, pf, dry_run)
+                    except Exception:       # noqa: BLE001
+                        log(f"{name}: place_failed failed: " + traceback.format_exc()[-300:])
             cost = {"prefill_tokens": prefill, "sampled_tokens": sampled}
             if inkling.is_inkling(model):   # the endpoint's own count of cached prompt tokens (the Researcher, 20 Nov)
                 cost["cached_tokens"] = next((e["inkling"].get("cached_tokens") for e in reversed(trace)
                                               if isinstance(e, dict) and isinstance(e.get("inkling"), dict)), None)
             with ledger:
                 finish(now, name, meta, text, st, call, trace, notes, rows, dry_run, cost=cost, secs=time.time() - t0,
-                       words=(system, offered))
+                       words=(system, offered), look_context=look_ctx, served_base=served,
+                       **({"place_failed": pf} if pf else {}))   # only on a raise
 
         if gptoss_jobs:
             with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(GPTOSS_LANES, len(gptoss_jobs))),
@@ -1155,15 +1830,28 @@ def _look(dry_run=False, only=None):
         w.join()
     for name, meta, text, st, system, rows, sp in claude_jobs:
         call, trace, secs = claude_out.get(name) or (None, [{"error": "the Claude look did not finish"}], None)
-        notes = []
+        notes, world, pf, acted, connected = [], None, None, False, False
+        act_mark = paper.now_iso() if call and not dry_run else None    # place_failed (Week 8): the connect counts too
         try:
             with gateway() as gw:
+                connected = True
                 world = trader.PaperWorld(gw, name, data)
                 world.dry_run, world.log = dry_run, log
+                world.OUTSIDE_HOURS = outside_hours_of(meta)    # the look-start switch, as its form offered (review)
                 notes = world.act(call) if call and not dry_run else []
-        except Exception:
+                acted = True
+        except Exception as e:
             trace = trace + [{"error": "placing: " + traceback.format_exc()[-1500:]}]
-        finish(now, name, meta, text, st, call, trace, notes, rows, dry_run, secs=secs)
+            if act_mark is not None and not acted:
+                notes = list(getattr(world, "act_notes", None) or [])
+                try:                        # never costs the record or the other Claude sleeves' placing
+                    stage = ("connect" if not connected else "setup" if world is None
+                             else getattr(world, "act_stage", None) or "setup")
+                    pf = place_failed(name, call, act_mark, now, e, stage, act_info(world))
+                    place_failed_note(name, pf, dry_run)
+                except Exception:           # noqa: BLE001
+                    log(f"{name}: place_failed failed: " + traceback.format_exc()[-300:])
+        finish(now, name, meta, text, st, call, trace, notes, rows, dry_run, secs=secs, **({"place_failed": pf} if pf else {}))
     if not dry_run:
         try:                                # record this look's fills now, not at the next look
             with gateway() as gw:
@@ -1325,6 +2013,18 @@ def macro_intraday(st, now=None, popen=subprocess.Popen):
             pass
 
 
+def evening_sync():
+    """Book the fills that came after the 16:15 record (Week 8, 29 Nov). A LMT DAY order marked outside_hours keeps working
+    in IBKR's after-hours trading (to 20:00 ET; the Gateway Owner measured fills until 16:31:59 ET after Fri 27 Nov's 13:00
+    close), and IBKR stops serving a day's executions after midnight ET (17 Nov, 25 Nov), so the next morning's syncs
+    could miss them. Once after 20:00 ET (the job runs at 20:05, retried to 22:05) client 10's fills are synced. The day's
+    record is not rerun: these fills reach the next look's state, and the carry record's outside-hours leg, from the
+    ledger. A failure is logged by run_job and retried."""
+    with gateway() as gw:
+        n = paper.sync_fills(gw)
+    log(f"evening fill sync: {n} new fills booked")
+
+
 def run_job(name, fn, *a):
     try:
         fn(*a)
@@ -1373,6 +2073,24 @@ def code_line(run=subprocess.run):
 _CO_GUARD = {}
 
 
+def guard_window(now, sleeves=None):
+    """Whether the close_only check between looks runs at `now`: in the session; and, when a sleeve has outside_hours
+    (Week 8: its LMT orders can fill before the open and after the close), 04:00 to 20:00 ET (17:00 on a half day), so a
+    fill outside the session never leaves a close_only order its position no longer covers until the next look (review,
+    26 Nov: a pre-market fill and a stale stop at the 09:30 opening print). A trading day only."""
+    d = now.date()
+    if not trading_day(d):
+        return False
+    try:
+        sl = paper.sleeves() if sleeves is None else sleeves
+        ext = any(outside_hours_of(m) for m in sl.values())
+    except Exception:                       # noqa: BLE001 - an unreadable sleeves.json: the session hours
+        ext = False
+    if ext:
+        return dtime(4, 0) <= now.time() < (dtime(17, 0) if d.isoformat() in HALF_DAYS else dtime(20, 0))
+    return dtime(9, 30) <= now.time() < close_time(d)
+
+
 def close_only_guard(now):
     """Close-only orders between looks (Clayton, 17 Nov: "a stop it means as protective can never open a new position";
     the review that day: checked only when sent and at each look, a close_only stop could still fill as an opening order
@@ -1380,7 +2098,7 @@ def close_only_guard(now):
     sleeve placed a close_only order in the last 10 days: sync client 10's fills and cancel the close_only orders each such
     sleeve's position no longer covers (paper.close_only_excess). It runs in the loop's own thread between jobs, so never
     during a look. A failure is logged once an hour and costs nothing else."""
-    if not (dtime(9, 30) <= now.time() < close_time(now.date())):
+    if not guard_window(now):
         return
     last = _CO_GUARD.get("last")
     if last is not None and (now - last).total_seconds() < 60:
@@ -1406,7 +2124,7 @@ def close_only_tick(gw, lock, now, dry_run=False):
     look left its full-size stop working until the look ended): about once a minute in the session, on the look's own
     client-10 connection, under the look's ledger lock (the sleeves' state builds and acts take it too, so a check never
     runs inside one). Off with close_only.V2 off, in a dry run, and outside the session. Never raises."""
-    if dry_run or not co.V2 or not (dtime(9, 30) <= now.time() < close_time(now.date())):
+    if dry_run or not co.V2 or not guard_window(now):
         return
     last = _CO_GUARD.get("tick")
     if last is not None and (now - last).total_seconds() < 60:
@@ -1487,19 +2205,19 @@ def loop():
                 quarter = name.startswith("look-") and m in (15, 45)
                 if name.startswith("look-") and datetime.combine(now.date(), close_time(now.date()), tzinfo=ET) - now < LAST_START:
                     continue                      # too near the close for a look to place its orders in the session
-                if due <= now < due + (timedelta(hours=2) if name in ("refresh", "record") else QUARTER_WINDOW if quarter else WINDOW):
+                if due <= now < due + (timedelta(hours=2) if name in BOOK_JOBS else QUARTER_WINDOW if quarter else WINDOW):
                     qs = None
                     if quarter:                   # read once, only when the look is due: the same list is checked and run
                         sl = _sleeves_or_none(sleeves_said)
                         qs = quarter_sleeves(sl) if sl is not None else None
                         if not qs:                # no 15-minute sleeve (or no readable file): nothing runs, never
                             continue              # look(only=[]), which is every sleeve
-                    if name in ("refresh", "record"):     # no orders: retry every 5 minutes until it succeeds
+                    if name in BOOK_JOBS:                 # no orders: retry every 5 minutes until it succeeds
                         if now - tried.get(key, now - timedelta(hours=1)) < timedelta(minutes=5):
                             continue
                         tried[key] = now
                         log(f"{name} starting")
-                        if run_job(name, refresh if name == "refresh" else record):
+                        if run_job(name, {"refresh": refresh, "record": record, "sync": evening_sync}[name]):
                             mark_done(done, key)
                         continue
                     if HOLD.exists():             # e.g. an account reset in progress: the look runs if HOLD goes within its window
@@ -1511,7 +2229,9 @@ def loop():
                     begin_marker()                # LOOKING.<pid> first (16 Nov 2026, the TWS Gateway Owner's review): a
                     try:                          # script waiting for "not pending and no LOOKING" never finds the gap
                         mark_done(done, key)      # marked before running: a crash mid-look must not re-place orders
+                        _SLOT["slot"] = dtime(h, m)   # the scheduled slot decides the last look (sleeve_header, weekend_text)
                         run_job(name, look, False, qs, True)     # the look keeps the marker and removes it at its end
+                        _SLOT.pop("slot", None)
                     finally:                      # and if it never ran (mark_done or run_job failing), it goes here
                         end_marker()
                     break                         # a look took time: the next job is judged on a fresh clock (review, 20 Nov)
@@ -1533,10 +2253,10 @@ def main():
     ap.add_argument("--look", action="store_true", help="one look now")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--only", nargs="*")
-    ap.add_argument("--job", choices=["refresh", "record", "macro"])
+    ap.add_argument("--job", choices=["refresh", "record", "macro", "sync"])
     a = ap.parse_args()
     if a.job:
-        {"refresh": refresh, "record": record, "macro": macro_rebuild}[a.job]()
+        {"refresh": refresh, "record": record, "macro": macro_rebuild, "sync": evening_sync}[a.job]()
     elif a.look:
         look(a.dry_run, a.only)
     else:

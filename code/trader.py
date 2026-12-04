@@ -37,7 +37,7 @@ How you are judged: the costed growth of the sleeve over rolling 10-session peri
 
 Order types: MKT (at the open), MOO (in the opening auction), LMT (needs limit), STP (stop; needs stop), STP LMT (needs stop and limit), TRAIL (trailing stop; needs trail_percent), MOC and LOC (at the close; LOC needs limit). Short selling is allowed. Gross exposure may not exceed 2x the sleeve.
 
-Market table columns: close = last close; r1, r5, r20, r60 = % change over 1, 5, 20 and 60 sessions; vol = daily volatility % over 20 sessions; off_hi = % below the 60-session high; beta = 60-session beta to SPY, shrunk one third toward 1. Any symbol in the universe can be traded, not only those shown."""
+Market table columns: close = last close; r1, r5, r20, r60 = % change over 1, 5, 20 and 60 sessions; vol = daily volatility % over 20 sessions; off_hi = % below the 60-session high; beta = 60-session beta to SPY (a stock's is shrunk one third toward 1; an ETF's is not). Any symbol in the universe can be traded, not only those shown."""
 
 # Live trading: a look every trading hour (and one before the open), with research tools.
 SYSTEM_LIVE = """You manage a ${size:,} sleeve of an Interactive Brokers paper account that trades US stocks and ETFs. You decide everything: what to buy or sell short, how many shares, which order types and prices, and when to exit. Your orders go to the broker exactly as you write them; nobody reviews or changes them.
@@ -48,7 +48,7 @@ Your target pace: about +{goal_pct}% a week, the pace of +200% a year. The sleev
 
 Order types: MKT (market), MOO (opening auction; only before the open), LMT (needs limit), STP (stop; needs stop), STP LMT (needs stop and limit), TRAIL (trailing stop; needs trail_percent), MOC and LOC (at the close; LOC needs limit). Short selling is allowed. Gross exposure may not exceed 2x the sleeve.
 
-Market table columns: close = last close; r1, r5, r20, r60 = % change over 1, 5, 20 and 60 sessions; vol = daily volatility % over 20 sessions; off_hi = % below the 60-session high; beta = 60-session beta to SPY, shrunk one third toward 1; last and today (during the session) = delayed last price and its % change from the previous close. The table lists the index and sector ETFs, then the stocks with the most dollars traded, so it leans toward large technology companies; that is a ranking by trading volume, not a recommendation. Every sector is open to you, and any US stock or ETF can be traded, not only those shown.
+Market table columns: close = last close; r1, r5, r20, r60 = % change over 1, 5, 20 and 60 sessions; vol = daily volatility % over 20 sessions; off_hi = % below the 60-session high; beta = 60-session beta to SPY (a stock's is shrunk one third toward 1; an ETF's is not); last and today (during the session) = delayed last price and its % change from the previous close. The table lists the index and sector ETFs, then the stocks with the most dollars traded, so it leans toward large technology companies; that is a ranking by trading volume, not a recommendation. Every sector is open to you, and any US stock or ETF can be traded, not only those shown.
 
 How to decide: research first, then act.
 1. Read today's market news (tape) and look at your positions.
@@ -63,6 +63,25 @@ How to decide: research first, then act.
 # Researcher's W1 sentence) follows it, and the range line (book_range) follows the open orders, each on a sleeve whose
 # sleeves.json has "next_look": true / "range_line": true (text B, not a Claude sleeve; live.next_look_of, range_line_of).
 SCHEDULE = "You get a look every 30 minutes, from 09:00 ET (before the 09:30 open) to 15:30 ET."
+# Week 8 words: the Trading Model Researcher's final strings (its message of Sun 29 Nov 12:16 ET: LAST_LOOK_REST, WEEKEND_STEP
+# and tools.OUTSIDE_DESC changed; the rest final as drafted). Each is behind a per-sleeve sleeves.json switch, off by default.
+PREOPEN = "Orders you submit now work from the 09:30 open."     # live.py's pre-open date line, as it reads today
+PREOPEN_OH = "Orders you submit now work from the 09:30 open; a LMT order marked outside_hours works at once."
+DELAYED = "prices are delayed about 15 minutes."               # in live.py's in-session date line
+OH_ANCHOR = "(at the close; LOC needs limit)."                 # the order-types sentence of the system text
+OH_CLAUSE = "A LMT order may also be marked outside_hours to work before the open and after the close."
+LAST_LOOK_FIRST = {"night": "This is your last look today.",
+                   "weekend": "This is your last look today and the last before the weekend.",
+                   "holiday": "This is your last look today and the last before a market holiday.",
+                   "weekend and holiday": "This is your last look today and the last before the weekend and a market "
+                                          "holiday."}
+LAST_LOOK_REST = "After today's {close} ET close the regular session is closed until {next} 09:30 ET ({span}){next_look}."
+LAST_LOOK_NEXT = "; your next look is at 09:00 ET that day"   # left off on a sleeve's last day (sleeves.json "last_day")
+WEEKEND_WHAT = {"weekend": "the weekend", "holiday": "a market holiday",
+                "weekend and holiday": "the weekend and a market holiday"}
+WEEKEND_STEP = "this is your last look before {what}: decide the book you carry through the {span} the regular session is closed"
+STEP5 = "(5) call submit, with notes for your next look."
+SYSTEM_BLOCKS = {}     # sleeves.json "system_block": a key here; the Researcher's words, after the exposure-limit paragraph
 NEXT_LOOK = ("After the last look of a day, the next look is at 09:00 ET on the next trading day. If a price opens beyond a "
              "stop price, a STP or TRAIL order fills at the next traded price, not at its stop price; a STP LMT fills only at "
              "its limit or better, or not at all.")
@@ -115,11 +134,11 @@ S4_NEWS, S4_NONE = "4. Check every candidate with news and quote;", "4. Check ev
 # for a sleeve on it. S3_ML itself is what ML2's and ML3's sleeves read and is in ML2's manifest: it does not change.
 S3_ML4 = ("3. Test it with the scanner and the forecast tool (machine-learning forecasts): choose the scan and, if useful, the "
           "industry that would find stocks fitting your hypothesis.")
-S3_BY_TOOL = {"ML4": S3_ML4}          # a sleeve's ml_tool -> its step 3; any other version reads S3_ML
+S3_BY_TOOL = {"ML4": S3_ML4, "ML5": S3_ML4}   # a sleeve's ml_tool -> its step 3; any other version reads S3_ML (ML5: ML4's)
 
 
 def live_system(size, today, ml=False, news=True, kelly=False, max_gross=2.0, ml_tool=None, own_limit=None, cadence=30,
-                close=None, next_look=False):
+                close=None, next_look=False, outside_hours=False, block=None):
     """SYSTEM_LIVE for a sleeve of this size, with the target pace (Clayton, 24 Oct: a pace, not a weekly dollar goal
     with a deadline). ml: the sleeve has the forecast tool; news=False: the training simulator, which has no news;
     kelly: the Kelly sizing paragraph after the pace (Clayton, 9 Nov: "a kelly improved prompt"; sleeves.json
@@ -129,7 +148,8 @@ def live_system(size, today, ml=False, news=True, kelly=False, max_gross=2.0, ml
     (S3_ML4), every other value reads S3_ML as before. own_limit: the sleeve's own exposure limit (own_limit_of; only with
     max_gross None): its term (own_limit.term) in place of NO_GROSS_RULE; None, the default, is the text as before.
     cadence and close (Week 7): the schedule sentence for the sleeve's cadence and the day's close (schedule_clause); 30
-    and None are the text as before. next_look: NEXT_LOOK after it."""
+    and None are the text as before. next_look: NEXT_LOOK after it. outside_hours (Week 8): OH_CLAUSE in the order-types
+    sentence; block (Week 8): a paragraph after the exposure-limit paragraph (SYSTEM_BLOCKS)."""
     text = SYSTEM_LIVE
     assert text.count(SCHEDULE) == 1
     text = text.replace(SCHEDULE, schedule_clause(cadence, close) + (" " + NEXT_LOOK if next_look else ""))
@@ -148,6 +168,17 @@ def live_system(size, today, ml=False, news=True, kelly=False, max_gross=2.0, ml
         import own_limit as _ol
         assert text.count(NO_GROSS_RULE) == 1
         text = text.replace(NO_GROSS_RULE, _ol.term(own_limit))
+    if outside_hours:
+        assert text.count(OH_ANCHOR) == 1
+        text = text.replace(OH_ANCHOR, OH_ANCHOR + " " + OH_CLAUSE)
+    if block:                               # after the exposure-limit paragraph, whichever form it has
+        if max_gross is None and own_limit:
+            import own_limit as _ol
+            lim = _ol.term(own_limit)
+        else:
+            lim = NO_GROSS_RULE if max_gross is None else GROSS_RULE.replace("2x", f"{max_gross:g}x")
+        assert text.count(lim) == 1
+        text = text.replace(lim, lim + "\n\n" + block.strip())
     if ml:
         assert text.count(S3_SCAN) == 1
         text = text.replace(S3_SCAN, S3_BY_TOOL.get(ml_tool, S3_ML))
@@ -169,24 +200,30 @@ def goal_line(size, value, sessions_left=None, today=None):
     return line
 
 
-def live_steps(ml=False, news=True, probs=False):
+def live_steps(ml=False, news=True, probs=False, weekend=None):
     """The steps line of a live look. probs=True is the text through Fri 13 Nov 2026, which also asked for p_fill and
     p_win on every order (for replays of those looks)."""
     s = LIVE_STEPS_PROBS if probs else LIVE_STEPS
     if ml:
         s = s.replace("with the scanner (choose", "with the forecast tool (machine-learning forecasts), the scanner (choose")
+    if weekend:                             # Week 8: the step at the last look before a weekend or market holiday
+        assert s.count(STEP5) == 1
+        s = s.replace(STEP5, f"(5) {weekend}; (6) call submit, with notes for your next look.")
     if not news:
         s = s.replace("(1) call tape for market news; ", "(1) look at your positions; ").replace("call news, quote and stats", "call quote and stats")
     return s
 
 
-def live_user(text, goal, memo=None, steps=None):
+def live_user(text, goal, memo=None, steps=None, after_notes=None):
     """The live look's user message: the steps, then the state with the goal line and the model's own notes
-    from its last look after the date header."""
+    from its last look after the date header. after_notes (Week 8, place_failed): lines right after those notes, above
+    the sleeve's orders, positions and fills."""
     head, rest = text.split("\n", 1)
     if memo is not None:
         goal += (f"\nYour notes from your last look ({memo['when']}): " + (memo["notes"].strip() or "none.")
                  if memo else "\nYour notes from your last look: none yet.")
+    for line in after_notes or []:
+        goal += "\n" + line
     return (LIVE_STEPS if steps is None else steps) + head + "\n" + goal + "\n" + rest
 
 # Put right before the state at every live look (prompt v2 in tooltest.py: base researched in 9 of 10 looks
@@ -198,7 +235,7 @@ LIVE_STEPS = ("Before you submit: (1) call tape for market news; (2) decide your
 LIVE_STEPS_PROBS = LIVE_STEPS.replace("with notes for your next look.", "with notes for your next look and your honest p_fill and "
                                       "p_win on every order.")
 
-from tools import CLOSE_DESC, HELD_LINE, NOTES_DESC, P_FILL_DESC, P_WIN_DESC, PROBS_DESC, TRAIL_DESC   # shared with mcp_server.py
+from tools import CLOSE_DESC, HELD_LINE, NOTES_DESC, OUTSIDE_DESC, P_FILL_DESC, P_WIN_DESC, PROBS_DESC, TRAIL_DESC   # shared with mcp_server.py
 
 TOOL = {
     "name": "submit",
@@ -229,7 +266,7 @@ TOOL = {
 }
 
 # Live looks are stateless: only the sleeve, its orders and these notes carry over to the next look.
-def tool_live(probs=False):
+def tool_live(probs=False, outside=False):
     """The live submit form. From Mon 16 Nov 2026 it does not ask for p_fill and p_win (Clayton, 14 Nov: "Remove"; stated
     p_win was no better than a coin, Brier 0.275 against 0.248). probs=True is the form through Fri 13 Nov, for replays of
     those looks. An order that still carries the two fields is accepted as before: clean_order keeps them, they are
@@ -243,16 +280,20 @@ def tool_live(probs=False):
         # close-only (Clayton, 17 Nov), text B only: in the field and in the tool's own description (the renderer drops
         # an array item field's description, as for TRAIL_DESC)
         fields["close_only"] = {"type": "boolean", "description": CLOSE_DESC}
+        if outside:     # Week 8: a sleeve with sleeves.json "outside_hours" (live.submit_tool_of); in the field and the
+            fields["outside_hours"] = {"type": "boolean", "description": OUTSIDE_DESC}   # tool's own description
     place = {**order, "items": {**order["items"], "properties": fields}}
     return {**TOOL, "description": "Submit this look's decision: orders to place, open orders to cancel, and notes for your next "
                                    "look. Call it exactly once. Empty lists mean no change."
-                                   + (" " + PROBS_DESC if probs else " " + TRAIL_DESC + " " + CLOSE_DESC),
+                                   + (" " + PROBS_DESC if probs else " " + TRAIL_DESC + " " + CLOSE_DESC)
+                                   + (" " + OUTSIDE_DESC if outside and not probs else ""),
             "parameters": {**TOOL["parameters"], "properties": {**TOOL["parameters"]["properties"], "place": place,
                                                                 "notes": {"type": "string", "description": NOTES_DESC}}}}
 
 
 TOOL_LIVE = tool_live()
 TOOL_LIVE_PROBS = tool_live(probs=True)      # the form through Fri 13 Nov 2026
+TOOL_LIVE_OH = tool_live(outside=True)       # Week 8: text B with the outside_hours field
 
 
 ETFS_FILE = ROOT / "lists" / "etfs.txt"
@@ -807,7 +848,7 @@ def account_text(world, data, d, feats, header=None, live=None, book=False, cash
     return render_account(st, feats, header, live, getattr(world, "MAX_GROSS", None), book=line, shock=shock,
                           cash_clause=cash_clause, account=account, log=getattr(world, "log", None),
                           own_limit=look_limit(getattr(world, "OWN_LIMIT", None)),
-                          fill_position=FILL_POSITION, range_line=rng), st
+                          fill_position=FILL_POSITION, range_line=rng, premarket=getattr(world, "PREMARKET", None)), st
 
 
 # Whether the sleeve's own exposure limit is worked out for it at each look: the state's limit line (own_limit.state_line,
@@ -906,10 +947,13 @@ def account_line(info, st, live=None):
              money("InitMarginReq", "initial margin"), money("ExcessLiquidity", "excess liquidity"),
              "cushion not reported" if cushion is None else f"cushion {100 * cushion:.0f}%", sma_part, money("GrossPositionValue", "gross")]
     # 16 Nov 2026: positions the account lists that no sleeve's ledger holds (live.unheld_gross; the reset's residue), only
-    # when there are some; otherwise the line is unchanged
+    # when there are some; otherwise the line is unchanged. 30 Nov (the Researcher's words): the figure is priced at the
+    # look's marks, else at IBKR's average cost (unheld_gross), and IBKR's gross at its own prices, so "$U of the gross"
+    # could exceed the gross (09:00, 30 Nov: $3,341 of $3,326, OGE 65 at its average cost); the clause claims no part of it
     unheld = info.get("unheld")
     if isinstance(unheld, (int, float)) and not isinstance(unheld, bool) and round(unheld) >= 1:
-        parts[-1] += f"; ${round(unheld):,.0f} of the gross is in positions no sleeve holds"
+        parts[-1] += (f"; positions no sleeve holds total ${round(unheld):,.0f} gross, each at the price this look has for it "
+                      "or, where it has none, at IBKR's average cost")
     line = f"Whole paper account ({shared}; IBKR's figures{when}): " + "; ".join(parts) + "."
     if nl and nl > 0:
         mine = sum(abs(p["quantity"]) * p["close"] for p in st.get("positions") or [])
@@ -953,7 +997,7 @@ def margin_warning(a, st, mine):
 
 
 def render_account(st, feats, header, live=None, max_gross=2.0, book=None, shock=None, cash_clause=False, account=None,
-                   log=None, own_limit=None, fill_position=False, range_line=None):
+                   log=None, own_limit=None, fill_position=False, range_line=None, premarket=None):
     """The account part of a look's state text from a state dict (world.state(): value, cash, gross, net, beta_net,
     positions, orders with cancel_pending, events). Callable on a stored look file's "state" for replays. book: the
     book_risk() line, shown after the per-position risk lines. shock: shock_rule()'s line, after the margin line.
@@ -1025,6 +1069,19 @@ def render_account(st, feats, header, live=None, max_gross=2.0, book=None, shock
             lines.append(f"  {p['symbol']} {'LONG' if p['quantity'] > 0 else 'SHORT'}: {share}; {risk}")
         if book:
             lines.append(book)
+        pm = premarket                      # Week 8 ({"rows", "today"}, account_text passes the world's PREMARKET)
+        if pm:                              # a failure costs the block, never the look
+            try:
+                import premarket as _pm
+                ptext, prec = _pm.block([{"symbol": p["symbol"], "quantity": p["quantity"],
+                                          "ref": p["close"] if p.get("close") else p["avg_cost"],
+                                          "at_cost": bool(p.get("at_cost"))} for p in st["positions"]],
+                                        st["cash"], st["value"], pm["rows"], pm["today"])
+                if ptext:
+                    lines.append(ptext)
+                    st["premarket"] = prec
+            except Exception as e:          # noqa: BLE001
+                st["premarket"] = {"error": f"{type(e).__name__}: {e}"[:200]}
     else:
         lines.append("Positions: none.")
     if st["orders"]:
@@ -1035,6 +1092,7 @@ def render_account(st, feats, header, live=None, max_gross=2.0, book=None, shock
                          f"{g('trail_percent')} {o['tif']} "
                          + ("held" if o.get("held") else "CANCEL-PENDING" if o.get("cancel_pending") else "working")
                          + (" close_only" if o.get("close_only") else "")
+                         + (" outside_hours" if o.get("outside_hours") else "")
                          + (f" (waits for {', '.join(o['after'])})" if o.get("held") and o.get("after") else "")
                          + (f" (grows toward {co.fmt(float(o['grows_to']))} as {', '.join(o['after'])} fills)"
                             if o.get("grows_to") and o.get("after") else ""))
@@ -1118,6 +1176,14 @@ def clean_order(o):
     out["p_fill"], out["p_win"] = prob(o.get("p_fill")), prob(o.get("p_win"))   # recorded and scored only; never an error
     co = o.get("close_only")                     # text B's flag (17 Nov): only an explicit true; never an error
     out["close_only"] = co is True or (isinstance(co, str) and co.strip().lower() == "true")
+    oh = o.get("outside_hours")                  # Week 8: true or false only; LMT only, never with close_only
+    if oh is not None and not isinstance(oh, bool) and not (isinstance(oh, str) and oh.strip().lower() in ("true", "false")):
+        return None, f"{act} {sym}: outside_hours must be true or false, not {oh!r}"
+    out["outside_hours"] = oh is True or (isinstance(oh, str) and oh.strip().lower() == "true")
+    if out["outside_hours"] and typ != "LMT":
+        return None, f"{act} {sym}: outside_hours applies to LMT orders only, not {typ or 'an order without a type'}"
+    if out["outside_hours"] and out["close_only"]:
+        return None, f"{act} {sym}: an order cannot be both close_only and outside_hours"
     return out, None
 
 
@@ -1131,19 +1197,35 @@ def broker_form(o):
         typ, tif = "MKT", "OPG"
     if typ == "TRAIL" and o["trail_percent"] is not None:
         fields["trailingPercent"] = float(o["trail_percent"])
+    if o.get("outside_hours"):                   # Week 8: IBKR's outsideRth (gw.place passes it by name)
+        fields["outsideRth"] = True
     return typ, tif, limit, aux, fields
 
 
-def order_echo(o, price, value, held=0):
+def quote_basis(q):
+    """Which part of a quote row paper.mark takes: "last", else "mid" (both a bid and an ask), else "close"; "last" for
+    no row (order_echo then has no price and writes nothing)."""
+    q = q or {}
+    if q.get("last"):
+        return "last"
+    if q.get("bid") and q.get("ask"):
+        return "mid"
+    return "close" if q.get("close") else "last"
+
+
+def order_echo(o, price, value, held=0, basis="last"):
     """Text B's line for an order the broker accepted (Clayton, 14 Nov 2026; from 16 Nov; PaperWorld.act writes none for an
     order paper.place returned an error for, or with no status, or Cancelled, Inactive or ApiCancelled: that order has its
     refusal note), shown at the next look after the refusals: its size in dollars at the quote's mark and as a multiple of
     the sleeve's value at placement; for a TRAIL its trail in dollars; for an order on the closing side of a position
-    (held: the shares before this submit) larger than it, the position's size. Facts only. None with no price or a sleeve value not above 0."""
+    (held: the shares before this submit) larger than it, the position's size. Facts only. None with no price or a sleeve value not above 0.
+    basis: which part of the quote paper.mark priced it at (quote_basis): "last", "mid" or "close"; the Researcher's words of
+    2 Dec 2026 for the last two (through 2 Dec every echo said "at the last price", false for a midpoint)."""
     if not price or not value or value <= 0:
         return None
     dollars = o["quantity"] * price
-    line = (f"{o['action']} {o['quantity']} {o['symbol']} {o['type']}: about ${dollars:,.0f} at the last price, "
+    at = {"mid": "the midpoint of the bid and ask", "close": "the last close"}.get(basis, "the last price")
+    line = (f"{o['action']} {o['quantity']} {o['symbol']} {o['type']}: about ${dollars:,.0f} at {at}, "
             f"{dollars / value:.2f}x your sleeve's value")
     if o["type"] == "TRAIL" and o.get("trail_percent") is not None:
         line += f", trails ${price * o['trail_percent'] / 100:.2f} behind the price"
@@ -1249,6 +1331,22 @@ class SimWorld:
         return self.m.cash
 
 
+class _PlaceRecorder:
+    """PaperWorld.act's paper while it acts (Week 8, place_failed): everything is paper's, and each row paper.place
+    returns is kept in the world's act_rows under the decided order act was placing then (act_at)."""
+
+    def __init__(self, paper_mod, world):
+        self._paper, self._world = paper_mod, world
+
+    def __getattr__(self, a):
+        return getattr(self._paper, a)
+
+    def place(self, *a, **k):
+        r = self._paper.place(*a, **k)
+        self._world.act_rows.setdefault(self._world.act_at, []).append(r)
+        return r
+
+
 class PaperWorld:
     """A sleeve of the IBKR paper account through paper.py. Marks come from daily closes, or delayed last
     prices during the session."""
@@ -1262,10 +1360,13 @@ class PaperWorld:
         self.MAX_GROSS = max_gross_of(meta)   # the same: 2.0 unless Clayton set "max_gross"; None = no software limit
         self.OWN_LIMIT = own_limit_of(meta)   # the sleeve's own limit, told and never enforced (18 Nov); None = not told
         self.TEXT = text_of(meta)             # "B" adds the order echo to the next look's notes; "A" (the control) does not
+        self.OUTSIDE_HOURS = meta.get("outside_hours") is True and self.TEXT == "B"   # Week 8 (live.outside_hours_of)
 
     log = None   # live.py sets its log(): a failure of a text-B feature in act() costs that feature and logs a line
     ACCOUNT = None   # live.py sets text B's account_line() info, read once a look (account_text shows it for text B only)
     OWN_LIMIT = None   # __init__ sets the sleeve's own_limit_of(meta)
+    OUTSIDE_HOURS = False   # Week 8: live.py sets the sleeve's outside_hours_of(meta)
+    PREMARKET = None   # Week 8: live.py sets {"rows", "today"} for a sleeve with "premarket" at a look before the open
 
     def symbols_in_play(self):
         b = self.paper.book(self.sleeve)
@@ -1290,6 +1391,7 @@ class PaperWorld:
         pos, gross, net, bnet = [], 0.0, 0.0, 0.0
         for s, p in sorted(b["positions"].items()):
             px = p["mark"] or p["avg_cost"]
+            at_cost = not p["mark"]               # Week 8: the table shows its cost, not a close (premarket.block)
             v = p["quantity"] * px
             gross += abs(v); net += v
             beta = feats.get(s, {}).get("beta")
@@ -1297,7 +1399,7 @@ class PaperWorld:
             op = (p.get("opened") or "")
             held = d - self.data.ix[op] if op in self.data.ix else 0
             pos.append({"symbol": s, "quantity": int(p["quantity"]), "avg_cost": p["avg_cost"], "close": px,
-                        "unrealized": p.get("unrealized", 0.0), "days": held})
+                        "unrealized": p.get("unrealized", 0.0), "days": held, **({"at_cost": True} if at_cost else {})})
         orders = []
         asked = self.paper.cancel_requested(self.sleeve)      # still open after our cancel: IBKR has not confirmed it
         sent = self.paper.placed_fields(self.sleeve)
@@ -1312,6 +1414,7 @@ class PaperWorld:
                            "tif": o.get("tif", "DAY"),
                            "cancel_pending": o.get("status") == "PendingCancel" or o["ref"] in asked,
                            **({"close_only": True} if o["ref"] in closers else {}),
+                           **({"outside_hours": True} if (sent.get(o["ref"]) or {}).get("outsideRth") else {}),
                            # not shown in the text: for the limit line's resting figure (own_limit.resting_figure; 18 Nov),
                            # IBKR's own trail stop and what is left of a partly filled order, where the row has them
                            **({"trail_stop": o["trail_stop"]} if o["order_type"] == "TRAIL" and o.get("trail_stop") is not None else {}),
@@ -1350,24 +1453,52 @@ class PaperWorld:
     #                   __init__ sets the sleeve's own term over this default (max_gross_of)
 
     def act(self, call):
-        notes = []
+        """Place a submit's cancels and orders (_act). Week 8, place_failed (29 Nov): on Fri 27 Nov two link drops made act
+        raise at its quote read, after the cancels and before any order was tried, and the notes it had gathered were lost.
+        So the notes gathered before a raise still go to the next look, and stay readable as act_notes (live.py records
+        them), with act_stage, the step act was in. The exception is re-raised unchanged."""
+        self.act_notes, self.act_stage, self._notes_added = [], "cancels", False
+        self.act_at, self.act_rows, self.act_refused, self.act_order = None, {}, set(), []
+        real = self.paper
+        self.paper = _PlaceRecorder(real, self)     # each paper.place row, by the decided order act is placing
+        try:
+            return self._act(call, self.act_notes)
+        except Exception:
+            if self.act_notes and not self._notes_added:
+                try:
+                    real.add_notes(self.sleeve, self.act_notes)
+                    self._notes_added = True
+                except Exception:               # noqa: BLE001 - the notes are still in act_notes for the record
+                    pass
+            raise
+        finally:
+            self.paper = real
+
+    def _act(self, call, notes):
         for ref in call.get("cancel", []):
             r = self.paper.cancel(self.gw, self.sleeve, str(ref))
             if r.get("error"):
                 notes.append(f"cancel {ref}: {r['error']}")
+        self.act_stage = "checks"
         orders = []
-        for raw in call.get("place", []):
+        for i, raw in enumerate(call.get("place", [])):
             o, err = clean_order(raw)
+            if not err and o.get("outside_hours") and not getattr(self, "OUTSIDE_HOURS", False):
+                err = f"{o['action']} {o['symbol']}: outside_hours is not part of this sleeve's order form"
             if err:
                 notes.append(f"order rejected: {err}")
+                self.act_refused.add(i)         # its note says why (place_failed leaves it out)
             else:
                 orders.append(o)
+                self.act_order.append(i)
         # close_only (Clayton, 17 Nov: "a flag the model sets on an order, so a stop it means as protective can never open a
         # new position"): the position is read as of now, with the fills since the look's state (cand2 at 12:00 that day:
         # its old stops filled during the look, and seven new stops then filled as opening buys). Only when the submit
         # holds such an order; if the fills cannot be read, those orders are not sent (their own condition can't be held).
         closers = [o for o in orders if o.get("close_only")]
         co_err, covered = None, {}              # covered: (symbol, side) -> close_only quantity still open at IBKR there
+        self._co_unread = False                 # the open orders could not be read at act's start (no longer read off the
+                                                # note's first words: the Researcher's notes of 1 Dec 2026)
         v2 = co.V2                              # close_only v2.1 (runs/analysis/close_only_v2/DESIGN.md): legs by group,
         legs, open_rows, placed = {}, [], []    # entries for held exits; off, the rule of 17-19 Nov word for word
         if closers:                             # (CANCEL-PENDING included), then plus what this submit sends. The open
@@ -1378,18 +1509,24 @@ class PaperWorld:
                     for w in self.paper.close_only_working(self.gw, self.sleeve):
                         k = (w["symbol"], w["action"])
                         covered[k] = covered.get(k, 0.0) + self.paper._left(w)
-            except Exception as e:              # noqa: BLE001
-                co_err = f"your open orders could not be read to check it ({type(e).__name__}: {str(e)[:120]})"
+            except Exception as e:              # noqa: BLE001 - the broker's orders or the ledger's close_only rows
+                co_err = (f"your orders could not be read to check it" if v2 else     # the Researcher's notes, 1 Dec 2026,
+                          f"your open orders could not be read to check it")          # on v2.1; v1's words unchanged
+                co_err += f" ({type(e).__name__}: {str(e)[:120]})"
+                self._co_unread = True
             if co_err is None:
                 try:
                     self.paper.sync_fills(self.gw)
                 except Exception as e:          # noqa: BLE001
-                    co_err = f"your fills could not be read to check it ({type(e).__name__}: {str(e)[:120]})"
+                    co_err = ("your fills could not be brought up to date to check it" if v2
+                              else "your fills could not be read to check it") + f" ({type(e).__name__}: {str(e)[:120]})"
         # Margin, as sim.py and IBKR apply it: an order that adds exposure is rejected if, filled at its limit or
         # stop (else the last price), it would take the sleeve's gross exposure above MAX_GROSS x its value. A sleeve
         # with MAX_GROSS None has no such check: its orders go to IBKR, whose refusal is noted below like any other.
+        self.act_stage = "quotes"
         syms = sorted(set(self.paper.book(self.sleeve)["positions"]) | {o["symbol"] for o in orders})
         quotes = {q["symbol"]: q for q in self.gw.quotes(syms) if not q.get("error")} if syms else {}
+        self.act_stage = "book"                  # the book read with marks: still no order tried
         px = {s: self.paper.mark(q) for s, q in quotes.items()}
         b = self.paper.book(self.sleeve, px)
         pos = {s: p["quantity"] for s, p in b["positions"].items()}
@@ -1397,7 +1534,9 @@ class PaperWorld:
         nav = b["cash"] + sum(q * mark[s] for s, q in pos.items())
         held, echoes = dict(pos), []            # the book before this submit's orders, for the echo
         now_pos, sent_syms = dict(pos), set()   # close_only: the position counting fills, re-read after an order in the
-        for o in orders:                        # same symbol was sent earlier in this submit (an entry and its stop)
+        self.act_stage = "placing"
+        for k_o, o in enumerate(orders):        # same symbol was sent earlier in this submit (an entry and its stop)
+            self.act_at = self.act_order[k_o]   # place_failed: the decided order (its index in call["place"]) now in hand
             s, q0 = o["symbol"], pos.get(o["symbol"], 0)
             if o.get("close_only") and v2:
                 stop = self._co_order(o, s, notes, legs, open_rows, placed, co_err, now_pos, sent_syms, quotes)
@@ -1488,15 +1627,17 @@ class PaperWorld:
             # refusal note above (review, 15 Nov).
             if not refused and getattr(self, "TEXT", "B") == "B":
                 try:                            # a failure costs the echo, never the order or the look
-                    e = order_echo(o, px.get(s), nav, held.get(s, 0))
+                    e = order_echo(o, px.get(s), nav, held.get(s, 0), basis=quote_basis(quotes.get(s)))
                 except Exception as ex:         # noqa: BLE001
                     e = None
                     (self.log or (lambda m: print(m, file=sys.stderr)))(
                         f"{self.sleeve}: order echo failed for {o['action']} {o['quantity']} {s}: {type(ex).__name__}: {ex}")
                 if e:
                     echoes.append(e)
-        notes += echoes                         # refusals keep their place; the echoes follow, in the order sent
+        self.act_at, self.act_stage = None, "notes"   # every decided order has been handled
+        notes += echoes                        # refusals keep their place; the echoes follow, in the order sent
         self.paper.add_notes(self.sleeve, notes)
+        self._notes_added, self.act_stage = True, "after placing"
         # This submit's own orders may close a position its close_only orders were for, and no check runs during a look
         # (the recheck): when it sent anything and the sleeve has close_only orders open, wait 2 s, read fills, and cancel
         # those the position no longer covers (their note goes in with the rest). Never raises.
@@ -1534,7 +1675,7 @@ class PaperWorld:
         first (its results are left in self._co_now_pos, _co_open and _co_legs_now for act)."""
         tag = f"{o['action']} {o['quantity']} {s} {o['type']}"
         self._co_now_pos, self._co_open, self._co_legs_now = now_pos, open_rows, legs
-        unread = co_err is not None and co_err.startswith("your open orders")
+        unread = co_err is not None and getattr(self, "_co_unread", False)
         if co_err is None and s in sent_syms:
             try:                                # a market entry usually fills within seconds: wait 2 s, then read the open
                 _time.sleep(2)                  # orders and the fills again, in that order (17 Nov's recheck)
@@ -1544,8 +1685,9 @@ class PaperWorld:
                 now_pos = {k: v["quantity"] for k, v in self.paper.book(self.sleeve)["positions"].items()}
                 self._co_now_pos = now_pos
                 sent_syms.discard(s)            # only after a re-read that worked (the review of 20 Nov)
-            except Exception as e:              # noqa: BLE001
-                co_err = f"your fills could not be read to check it ({type(e).__name__}: {str(e)[:120]})"
+            except Exception as e:              # noqa: BLE001 - the orders, the fill sync or the book (the Researcher's words)
+                co_err = (f"your orders, fills and position could not all be re-read, so it could not be checked "
+                          f"({type(e).__name__}: {str(e)[:120]})")
         h = now_pos.get(s, 0)
         ents = self._co_entries(o, s, open_rows, placed, unread)
         holdable = ents and o["type"] not in co.AUCTION_TYPES

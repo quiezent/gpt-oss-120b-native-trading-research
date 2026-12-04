@@ -50,6 +50,15 @@ ok = []
 TMP = Path(tempfile.mkdtemp())
 REF = "fd95e2a"
 
+# 30 Nov 2026 (the Researcher): both market-table legends say an ETF's beta is not shrunk. The one change to the system
+# text since the reference commit: the old text must hold the old legend exactly once, and nothing else may differ.
+BETA_OLD = "beta = 60-session beta to SPY, shrunk one third toward 1"
+BETA_NEW = "beta = 60-session beta to SPY (a stock's is shrunk one third toward 1; an ETF's is not)"
+
+
+def legend(s):
+    return s.replace(BETA_OLD, BETA_NEW) if isinstance(s, str) and s.count(BETA_OLD) == 1 else None
+
 
 def check(name, good, detail=""):
     ok.append(bool(good))
@@ -310,7 +319,9 @@ check("each affected check prints its failure text (504 then 1100 on one check, 
       c1[:2] == [FAIL_1100, FAIL_1100] and c1[2].endswith("(order check 1 of 3)") and "IBKR: initial margin after $192,488" in c1[2],
       c1)
 check("the other text-B sleeve's checks all work after the reconnects", len(c2) == 2 and c2[0].endswith("(order check 1 of 3)")
-      and c2[1].endswith("(order check 2 of 3)") and c2[0].split("\n")[1].startswith("Account before (IBKR): net liquidation $1,371,230"),
+      and c2[1].endswith("(order check 2 of 3)")
+      and [ln for ln in c2[0].split("\n") if ln.startswith("Account before")][0].startswith(
+          "Account before (IBKR): net liquidation $1,371,230"),           # after the head line of 3 Dec, when there is one
       c2)
 check("the link reconnected (gw.connect()) once at the account line and once on each failed check: 3",
       wg is not None and wg.connects == 3 and wg.client == "trader-whatif", wg and wg.connects)
@@ -338,7 +349,8 @@ check("with no failures: the account line from IBKR's figures and every check co
           for n in ("cand1", "cand2")) and checks_of(f, "cand1")[2].endswith("(order check 3 of 3)") and wg.connects == 0
       and not wg.placed, checks_of(f, "cand1")[-1][-60:])
 check("the account's 82 SPY that no sleeve's ledger holds: the clause after the gross figure, at the look's mark",
-      all("gross $775,595; $61,467 of the gross is in positions no sleeve holds. Your sleeve's value" in f[n]["text"]
+      all("gross $775,595; positions no sleeve holds total $61,467 gross, each at the price this look has for it or, "
+          "where it has none, at IBKR's average cost. Your sleeve's value" in f[n]["text"]
           for n in ("cand1", "cand2")) and "no sleeve holds" not in f["base-90k"]["text"],
       [l for l in f["cand1"]["text"].split("\n") if l.startswith("Whole paper")])
 check("the check's own lines are unchanged by it", "no sleeve holds" not in "".join(checks_of(f, "cand1") + checks_of(f, "cand2")))
@@ -429,9 +441,10 @@ check("A: the steps line is fd95e2a's and the recorded one", steps_new == steps_
 day = date(2026, 11, 13)
 sys_new = trader.live_system(90000.0, day, ml=False, kelly=bool(rec.get("kelly_prompt")), max_gross=mg)
 sys_old = old_trader.live_system(90000.0, day, ml=False, kelly=bool(rec.get("kelly_prompt")), max_gross=mg)
-check("A: the system text (the recorded sleeve's terms, and Monday's: no Kelly paragraph, max_gross None) is fd95e2a's",
-      sys_new == sys_old and trader.live_system(90000.0, date(2026, 11, 16), max_gross=None)
-      == old_trader.live_system(90000.0, date(2026, 11, 16), max_gross=None))
+check("A: the system text (the recorded sleeve's terms, and Monday's: no Kelly paragraph, max_gross None) is fd95e2a's, "
+      "the beta legend aside",
+      sys_new == legend(sys_old) and trader.live_system(90000.0, date(2026, 11, 16), max_gross=None)
+      == legend(old_trader.live_system(90000.0, date(2026, 11, 16), max_gross=None)))
 user_new = trader.live_user(new_acct + table_part, goal, memo, steps=steps_new)
 user_old = old_trader.live_user(old_acct + table_part, goal, memo, steps=steps_old)
 check("A: the user message is fd95e2a's, and the recorded state_text", user_new == user_old == stored)
@@ -495,8 +508,9 @@ def renderer_input(mod_agent, mod_trader, *a, **k):
 # live.py's call for text A: submit_tool=TOOL_LIVE_PROBS, no checker; fd95e2a's had neither argument
 r_new = renderer_input(agent, trader, sys_new, user_new, "2026-11-13", specs_new, "high", submit_tool=trader.TOOL_LIVE_PROBS,
                        sleeve_value=st["value"], look=("base-90k", "2026-11-13T10:30:00-05:00"), checker=None)
-r_old = renderer_input(old_agent, old_trader, sys_old, user_old, "2026-11-13", specs_old, "high")
-check("A: everything gptoss_look hands the renderer (options, tools, system, user message) is fd95e2a's", r_new == r_old and len(r_new) == 3,
+r_old = renderer_input(old_agent, old_trader, legend(sys_old), user_old, "2026-11-13", specs_old, "high")   # the legend aside
+check("A: everything gptoss_look hands the renderer (options, tools, system, user message) is fd95e2a's, the beta legend aside",
+      legend(sys_old) is not None and r_new == r_old and len(r_new) == 3,
       [x[0] for x in r_new])
 
 # the Claude path's submit tool for text A (mcp_server.py), as text_ab_test checks it; here from the same fd95e2a commit

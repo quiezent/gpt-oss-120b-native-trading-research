@@ -342,16 +342,17 @@ def fit_text(body, left, counter=None):
 
 def look(gw, system, state_text, research_specs, effort=EFFORT, seed=None, ml_tool=None, lock=None, submit_tool=None,
          sleeve_value=None, look_key=None, checker=None, final_line=None, max_calls=None, model=MODEL, context=CONTEXT,
-         send=None, run_tool=None):
+         send=None, run_tool=None, book=None):
     """(call or None, trace, prefill, sampled), as agent.gptoss_look returns. send: the request function (post, or a fake
-    in tests); run_tool: tools.run, or a replay's stub. The arguments mean what they mean for gptoss_look; effort is a
+    in tests); run_tool: tools.run, or a replay's stub; book: ML5's book (live.book_for), given to run_tool only when it is
+    not None. The arguments mean what they mean for gptoss_look; effort is a
     number to 0.99 or a name; context the sleeve's (context_of). Each reply's entry has "est_prompt" (the loop's estimate
     before the request) and "prompt_tokens" (the server's count), so the estimate can be checked. If the look raises,
     the exception carries inkling_trace and inkling_cost (prefill, sampled) for the record."""
     st = {"trace": [], "prefill": 0, "sampled": 0}
     try:
         return _look(st, gw, system, state_text, research_specs, effort, seed, ml_tool, lock, submit_tool, sleeve_value,
-                     look_key, checker, final_line, max_calls, model, context, send or post, run_tool or tools.run)
+                     look_key, checker, final_line, max_calls, model, context, send or post, run_tool or tools.run, book)
     except Exception as e:                # the attempt that ended the look gets its UTC time and the look's counts too:
         end = {"error": f"look ended: {type(e).__name__}: {str(e)[:200]}", "utc": utc()}   # it may be billed (review, 21 Nov)
         if "stats" in st:
@@ -362,7 +363,7 @@ def look(gw, system, state_text, research_specs, effort=EFFORT, seed=None, ml_to
 
 
 def _look(st, gw, system, state_text, research_specs, effort, seed, ml_tool, lock, submit_tool, sleeve_value, look_key,
-          checker, final_line, max_calls, model, context, send, run_tool):
+          checker, final_line, max_calls, model, context, send, run_tool, book=None):
     eff = effort_value(effort)
     if not (isinstance(context, int) and not isinstance(context, bool) and CONTEXT_RANGE[0] <= context <= CONTEXT_RANGE[1]):
         raise ValueError(f"context {context!r}: a whole number from {CONTEXT_RANGE[0]} to {CONTEXT_RANGE[1]}")
@@ -371,7 +372,7 @@ def _look(st, gw, system, state_text, research_specs, effort, seed, ml_tool, loc
         raise ValueError(f"max_calls {max_calls!r}: a whole number from 1 to {tools.MAX_CALLS_TOP}")
     final = agent.FINAL_LINE if final_line is None else bool(final_line)
     held = lock if lock is not None else contextlib.nullcontext()
-    specs = research_specs + ([checks.CHECK_SPEC] if checker else []) + [submit_tool or trader.TOOL_LIVE]
+    specs = research_specs + ([checks.spec_for(submit_tool)] if checker else []) + [submit_tool or trader.TOOL_LIVE]
     names = {s["name"] for s in specs}
     tool_list = oai_tools(specs)
     ctx = context - MARGIN                # the room is counted against this
@@ -583,7 +584,8 @@ def _look(st, gw, system, state_text, research_specs, effort, seed, ml_tool, loc
                 else:
                     calls += 1
                     with held:
-                        out = run_tool(gw, name, val, ml_tool=ml_tool, sleeve_value=sleeve_value, look=look_key)
+                        out = run_tool(gw, name, val, ml_tool=ml_tool, sleeve_value=sleeve_value, look=look_key,
+                                       **({"book": book} if book is not None else {}))
                     out, _ = fit_text(out, left - rest, f"(research call {calls} of {limit})")
                     trace.append({**base, "tool": name, "args": val, "result": out})
             left -= est(out)

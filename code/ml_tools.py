@@ -8,8 +8,10 @@ modules and their files as they are; ML2_FILES' hashes catch one changed by mist
 forecast.py does: VERSION, SPEC, run(gw, args, sleeve_value=None, look=None) (from ML2.3: the sleeve's own value for
 sleeve%, and a key naming the look so the legend prints once a look), compute(); its SPEC keeps the name forecast and the
 parameters symbols, notional_usd and sleeve_usd, which mcp_server.py declares (ML4 adds track_record, declared only for a
-module whose SPEC has it; a sleeve on ML4 also reads trader.S3_ML4 as its step 3, not S3_ML). History, the sleeves on
-each version and what a new version must not touch: runs/ml/research/ml_tool_versions.md.
+module whose SPEC has it; a sleeve on ML4 also reads trader.S3_ML4 as its step 3, not S3_ML). ML5 is ML4 plus a line on
+the sleeve's whole book: its run also takes book= (forecast5.book_of's dict, built by live.book_for), which tools.run
+passes only to a module whose run is given one; ML2 to ML4 are never given it. History, the sleeves on each version and
+what a new version must not touch: runs/ml/research/ml_tool_versions.md.
 """
 
 import hashlib
@@ -17,7 +19,7 @@ import importlib
 import json
 from pathlib import Path
 
-VERSIONS = {"ML2": "forecast", "ML3": "forecast3", "ML4": "forecast4"}   # version -> module; ML3 from week 5 (Clayton, 9 Nov); ML4 from forecast4.py (ML4.0)
+VERSIONS = {"ML2": "forecast", "ML3": "forecast3", "ML4": "forecast4", "ML5": "forecast5"}   # version -> module; ML3 from week 5 (Clayton, 9 Nov); ML4 from forecast4.py (ML4.0); ML5 from forecast5.py (ML5.0; Clayton, 30 Nov: every ML sleeve)
 DEFAULT = "ML2"                       # a sleeve with the tool and no ml_tool
 
 ROOT = Path(__file__).resolve().parent

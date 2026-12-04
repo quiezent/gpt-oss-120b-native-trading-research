@@ -28,6 +28,19 @@ written again here:
   True); a name with no open at all has gap 0 and noopen True, and its whole close-to-close goes to the session leg.
 - Dividends are their own column (div_usd, from every dividends.jsonl), never in the gap.
 - Session leg (pnl_sess) = q x (close of D - open of D), plus, for shares exited on D, (exit price - close of D) x shares.
+- Outside-hours leg (the Researcher, 26 Nov; from Mon 30 Nov a sleeve's LMT orders may work outside the session, IBKR's
+  outsideRth): a fill between the official close of P (16:00 ET; 13:00 on a half day, HALF_DAYS) and D's 09:30 open, on
+  P after its close, on a day with no session, or on D before 09:30, belongs to the night (P, D) and is not in the book at
+  the close of P, so the gap leg stays that book's. Each is priced from its fill price to the same open of D the gap leg
+  uses: q x (open of D - fill price), q signed by side (BUY +, SELL -) and in D's shares across a split, less the fill's
+  commission. So gap_usd + outside_usd = the value at the open (cash after those fills, plus the book at the open at D's
+  opens) - value_P, exactly; outside_com_usd is the commissions inside outside_usd, n_outside the fills, n_outside_approx
+  those whose open is not the 09:30 bar's (approximate or none; a name with no open at all is priced to P's close if it
+  was carried, else to D's close or its last fill price, as the gap leg prices it). A fill of an order in the ledgers not sent with
+  outsideRth is in its day's session whatever its stamp: IBKR fills such an order only in the session and its auctions
+  (an MOC at 16:00:15 on 30 Oct, two STP at 13:00:02 on 27 Nov). The session leg starts from the book at the open: carried
+  shares exited outside hours count in exited, and in pnl_sess at the open (their move from fill to open is in the
+  outside-hours leg). D's first look is checked against the close book of P plus the night's fills booked before it.
 
 Exposure measures, both the repo's own:
 - beta_net: the look state's "beta-weighted" figure (trader.py Data.features / outside_features): 60 daily log returns
@@ -50,6 +63,7 @@ last REDO_DAYS trading days when a daily bar missing at the time has since come.
 """
 
 import argparse
+import bisect
 import csv
 import json
 import math
@@ -70,13 +84,16 @@ WEEK1_MONDAY = date(2026, 10, 12)           # week 1 = 13-16 Oct 2026
 EXACT_OPEN = {"bars30"}
 HOLD_MODEL = "hold"                         # live.HOLD_MODEL: a held sleeve's sleeves.json model; its own is model_held
 REDO_DAYS = 5                               # update() re-records a night whose daily bars came late, for this many trading days
+HALF_DAYS = {"20261127", "20261224", "20271126"}   # live.HALF_DAYS, NYSE's 13:00 closes (carry_record_test checks they agree)
+OPEN_T = "09:30:00"
 
 POS_COLS = ["run", "fam", "sleeve", "P", "D", "night", "wk", "sym", "q", "side", "w", "noopen", "weekend", "g", "oc", "cc",
             "sg", "soc", "scc", "beta", "pnl_gap", "pnl_sess", "pnl_cc", "exited", "approx_open", "open_src", "close_src",
             "beta_chip", "O", "CP", "C", "bars_ok"]
 NIGHT_COLS = ["P", "D", "night", "sleeve", "run", "wk", "fam", "ml_tool", "weekend", "value_P", "positions", "gross_usd",
               "net_usd", "gross_x", "net_x", "beta_net", "chip_tilt", "top5", "gap_usd", "gap_pct", "div_usd", "n_approx",
-              "approx_usd", "n_noopen", "last_look_ok", "first_look_ok", "last_look", "first_look"]
+              "approx_usd", "n_noopen", "last_look_ok", "first_look_ok", "last_look", "first_look",
+              "n_outside", "outside_usd", "outside_com_usd", "n_outside_approx"]
 
 
 # ---------------------------------------------------------------------------------------------------- reading files
@@ -499,6 +516,31 @@ def calendar_of(L):
     return sorted({ymd(b["date"]) for b in doc.get("bars") or [] if b.get("close")})
 
 
+def close_of(d):
+    """The official close of trading day d (YYYYMMDD), HH:MM:SS ET."""
+    return "13:00:00" if d in HALF_DAYS else "16:00:00"
+
+
+def rth_only(L, f):
+    """The fill's order is in the ledgers and was not sent with outsideRth: IBKR fills it only in the session and its
+    auctions, so a stamp after the close is still the session's."""
+    o = L.orders.get(f.get("ref"))
+    return o is not None and not (o.get("fields") or {}).get("outsideRth")
+
+
+def night_of(L, f, cal, calset):
+    """(D, outside): (d, False) for a fill in the session of trading day d (09:30:00 to the close, both included, or any
+    time for an order that cannot trade outside it); (D, True) for a fill between the close before D and D's open; D is
+    None past the calendar."""
+    d, t = f["d"], f["t"]
+    if d in calset and (OPEN_T <= t <= close_of(d) or rth_only(L, f)):
+        return d, False
+    if d in calset and t < OPEN_T:
+        return d, True
+    i = bisect.bisect_right(cal, d)
+    return (cal[i] if i < len(cal) else None), True
+
+
 def look_files(L, sleeve, d):
     dd = L.runs_dir / "live" / f"{d[:4]}-{d[4:6]}-{d[6:]}"
     return sorted(dd.glob(f"{sleeve}-[0-9][0-9][0-9][0-9].json")) if dd.is_dir() else []
@@ -519,10 +561,13 @@ def run_nights(L, run, PR, EX, cal, upto):
     """Every night (P, D) of one run with D <= upto: ([position rows], [sleeve-night rows])."""
     sleeve, first, last = run["sleeve"], run["first"], run["last"]
     days = [d for d in cal if d >= first and (last is None or d <= last) and d <= upto]
-    fl = defaultdict(list)
+    dayset, calset = set(days), set(cal)
+    fl, oh = defaultdict(list), defaultdict(list)       # D -> D's session fills; D -> the outside-hours fills of the night into D
     for f in L.fills:
-        if f.get("sleeve") == sleeve and days and days[0] <= f["d"] <= days[-1]:
-            fl[f["d"]].append(f)
+        if f.get("sleeve") == sleeve and f["d"] >= first:
+            D, outside = night_of(L, f, cal, calset)
+            if D in dayset:
+                (oh if outside else fl)[D].append(f)
     pos, prevC, csrc = {}, {}, {}
     cash = run["start_cash"]
     nav_prev = cash
@@ -536,14 +581,21 @@ def run_nights(L, run, PR, EX, cal, upto):
         bysym = defaultdict(list)
         for f in fl[D]:
             bysym[f["symbol"]].append(f)
-        carried = []
+        ohsym = defaultdict(list)                       # the night's outside-hours fills: (fill, q and price in D's shares)
+        for f in oh[D]:
+            k = 1
+            for sp in L.splits:
+                if sp["symbol"] == f["symbol"] and f["d"] < sp["ex_date"] <= D:
+                    k *= sp["ratio"]
+            ohsym[f["symbol"]].append((f, (f["shares"] if f["side"] == "BOT" else -f["shares"]) * k, f["price"] / k))
+        carried, outside = [], []
         close_pos, close_src = {}, {}
-        for s in sorted(set(pos) | set(bysym)):
+        for s in sorted(set(pos) | set(bysym) | set(ohsym)):
             q0 = pos.get(s, 0)
             oc = PR.oc(s, D)
             if oc is None:
                 fx = bysym.get(s)
-                px = fx[-1]["price"] if fx else prevC.get(s)
+                px = fx[-1]["price"] if fx else prevC[s] if s in prevC else ohsym[s][-1][2]
                 oc = (px, px, "last_fill", "last_fill")
             O, C, osrc, cs = oc
             noopen = O is None
@@ -556,6 +608,19 @@ def run_nights(L, run, PR, EX, cal, upto):
                 CP = prevC[s]
                 nt = dict(sym=s, q=q0, CP=CP, O=O, C=C, gap=q0 * (O - CP), sess=q0 * (C - O), exited=0, noopen=noopen,
                           osrc="none" if noopen else osrc, csrc=csrc.get(s, ""))
+            for f, x, px in ohsym.get(s, []):           # before the open: priced to it; an exit of carried shares is at it
+                com = f.get("commission") or 0.0
+                cash -= (f["shares"] if f["side"] == "BOT" else -f["shares"]) * f["price"] + com
+                outside.append(dict(sym=s, q=x, d=f["d"], t=f["t"], com=com, usd=x * (O - px) - com,
+                                    approx=noopen or osrc not in EXACT_OPEN))
+                rem = x
+                if r and sgn(x) != sgn(r):
+                    e = sgn(x) * min(abs(x), abs(r))
+                    nt["sess"] += e * (C - O)
+                    nt["exited"] += -e
+                    r += e
+                    rem = x - e
+                n += rem
             for f in bysym.get(s, []):
                 x = f["shares"] if f["side"] == "BOT" else -f["shares"]
                 px = f["price"]
@@ -583,7 +648,7 @@ def run_nights(L, run, PR, EX, cal, upto):
                 cash += dv["amount"]
         nav = cash + sum(q * prevC[s] for s, q in close_pos.items())
         if P is not None:
-            prow_d, nr = night_rows(L, run, P, D, carried, nav_prev, div, PR, EX)
+            prow_d, nr = night_rows(L, run, P, D, carried, nav_prev, div, PR, EX, outside)
             prow += prow_d
             nrow.append(nr)
         nav_prev = nav
@@ -593,7 +658,8 @@ def run_nights(L, run, PR, EX, cal, upto):
     return prow, nrow
 
 
-def night_rows(L, run, P, D, carried, value_P, div, PR, EX):
+def night_rows(L, run, P, D, carried, value_P, div, PR, EX, outside=()):
+    """outside: the night's outside-hours fills, [{sym, q (D's shares, BUY +), d, t, com, usd (the leg), approx}]."""
     sleeve = run["sleeve"]
     wk = week_of(D)
     weekend = (ddate(D) - ddate(P)).days > 1
@@ -637,9 +703,15 @@ def night_rows(L, run, P, D, carried, value_P, div, PR, EX):
             last_ok = {s: q for s, q in book.items() if q} == lp
     ff = look_files(L, sleeve, D)
     if ff:
-        lp, _ = look_positions(ff[0])
+        lp, ft = look_positions(ff[0])
         if lp is not None:
             want = {r["sym"]: r["q"] for r in rows}
+            before = [o for o in outside if not ft or (o["d"], o["t"]) < (ymd(ft[:10]), ft[11:19])]
+            if before:                                  # the night's fills booked before that look
+                w = defaultdict(float, want)
+                for o in before:
+                    w[o["sym"]] += o["q"]
+                want = {s: q for s, q in w.items() if abs(q) > 1e-9}
             first_ok = want == lp
     nr = dict(P=P, D=D, night=f"{P}-{D}", sleeve=sleeve, run=run["id"], wk=wk, fam=fam, ml_tool=ml_tool, weekend=weekend, value_P=v, positions=len(rows), gross_usd=gross,
               net_usd=net, gross_x=gross / v if v else None, net_x=net / v if v else None,
@@ -649,7 +721,9 @@ def night_rows(L, run, P, D, carried, value_P, div, PR, EX):
               gap_usd=gap, gap_pct=100 * gap / v if v else None, div_usd=div,
               n_approx=sum(r["approx_open"] for r in rows), approx_usd=sum(r["w"] for r in rows if r["approx_open"]),
               n_noopen=sum(r["noopen"] for r in rows), last_look_ok=last_ok, first_look_ok=first_ok,
-              last_look=lf[-1].name if lf else "", first_look=ff[0].name if ff else "")
+              last_look=lf[-1].name if lf else "", first_look=ff[0].name if ff else "",
+              n_outside=len(outside), outside_usd=sum(o["usd"] for o in outside),
+              outside_com_usd=sum(o["com"] for o in outside), n_outside_approx=sum(o["approx"] for o in outside))
     return rows, nr
 
 

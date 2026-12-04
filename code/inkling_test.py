@@ -338,8 +338,79 @@ check("live: the 131,072 variant", live.base_model_of(v) == "openai/gpt-oss-120b
       and live.context_of(dict(v, context=65536)) == 65536)
 check("live: a context without a variant changes nothing, and says so", live.context_of({"model": "base", "context": 131072}) == agent.CONTEXT
       and any("context" in m for m in live.switch_bad({"model": "base", "context": 131072})))
-check("live: a base_model on a checkpoint is ignored, and says so", live.base_model_of({"model": "tinker://x", "base_model": "openai/gpt-oss-120b:peft:131072"}) is None
-      and any("base_model" in m for m in live.switch_bad({"model": "tinker://x", "base_model": "openai/gpt-oss-120b:peft:131072"})))
+ck = {"model": "tinker://x/sampler_weights/y", "base_model": "openai/gpt-oss-120b:peft:131072", "context": 131072}
+check("live: a checkpoint naming a variant as its trained base (30 Nov): sampled by its path (base_model_of None), its "
+      "context from the variant, no warning", live.base_model_of(ck) is None and live.trained_base_of(ck) == ck["base_model"]
+      and live.context_of(ck) == 131072 and live.context_of(dict(ck, context=None)) == 131072
+      and live.context_of(dict(ck, context=65536)) == 65536 and live.context_of(dict(ck, context=200000)) == 131072
+      and not live.switch_bad(ck), live.switch_bad(ck))
+check("live: a checkpoint with no base_model, or a mistyped one, keeps 32,768, and a stray base_model or context says so",
+      live.context_of({"model": "tinker://x", "context": 131072}) == agent.CONTEXT
+      and live.context_of({"model": "tinker://x", "base_model": "openai/gpt-oss-120b:peft:131k", "context": 131072}) == agent.CONTEXT
+      and any("base_model" in m for m in live.switch_bad({"model": "tinker://x", "base_model": "openai/gpt-oss-120b:peft:131k"}))
+      and any("context" in m for m in live.switch_bad({"model": "tinker://x", "context": 131072})))
+check("live: base_model on a Claude or Inkling sleeve is still ignored, and says so",
+      live.trained_base_of({"model": "claude-fable-5-2", "base_model": "openai/gpt-oss-120b:peft:131072"}) is None
+      and any("base_model" in m for m in live.switch_bad({"model": "thinkingmachines/Inkling-2-Small",
+                                                        "base_model": "openai/gpt-oss-120b:peft:131072"})))
+class _Smp:                             # 30 Nov: the base Tinker serves a checkpoint's sampler on
+    def __init__(self, base=None, fail=None):
+        self.base, self.fail, self.calls = base, fail, 0
+
+    def get_base_model(self):
+        self.calls += 1
+        if self.fail:
+            raise self.fail
+        return self.base
+
+
+_lg, live.SERVED_BASE = [], {}
+_real_log, live.log = live.log, _lg.append
+try:
+    s_ok, s_ok2 = _Smp("openai/gpt-oss-120b:peft:131072"), _Smp("openai/gpt-oss-120b:peft:131072")
+    r_ok, r_ok2 = live.look_context("c4", ck, s_ok), live.look_context("c4", ck, s_ok2)
+    ck2 = dict(ck, model="tinker://z/sampler_weights/w")
+    s_32 = _Smp("openai/gpt-oss-120b")
+    r_32 = live.look_context("c4b", ck2, s_32)
+    ck3 = dict(ck, model="tinker://q/sampler_weights/w")
+    r_fail = live.look_context("c4c", ck3, _Smp(fail=RuntimeError("no reply")))
+    s_after = _Smp("openai/gpt-oss-120b:peft:131072")
+    r_after = live.look_context("c4c", ck3, s_after)
+    s_plain = _Smp("x")
+    r_plain = (live.look_context("b", v, s_plain), live.look_context("k", {"model": "tinker://x"}, s_plain))
+finally:
+    live.log = _real_log
+check("live.look_context (30 Nov, the review): a checkpoint's declared base is checked against the base Tinker serves it "
+      "on: the same -> the variant's context, read once per path; another -> 32,768 and a log line naming both; the read "
+      "failing -> 32,768 for that look and a log line, then read again; base and undeclared sleeves: no call",
+      r_ok == (131072, "openai/gpt-oss-120b:peft:131072") and r_ok2 == r_ok and s_ok.calls == 1 and s_ok2.calls == 0
+      and r_32 == (agent.CONTEXT, "openai/gpt-oss-120b") and r_fail == (agent.CONTEXT, None)
+      and r_after == (131072, "openai/gpt-oss-120b:peft:131072") and s_after.calls == 1
+      and r_plain == ((live.context_of(v), None), (agent.CONTEXT, None)) and s_plain.calls == 0
+      and len(_lg) == 2 and "Tinker serves this checkpoint on 'openai/gpt-oss-120b'" in _lg[0]
+      and "32,768 tokens of context" in _lg[0] and _lg[1].startswith("c4c: the checkpoint's base was not read"), _lg)
+class _SlowSmp:                         # the focused review, 30 Nov: get_base_model() has no deadline of its own
+    def get_base_model(self):
+        _time.sleep(3)
+        return "openai/gpt-oss-120b:peft:131072"
+
+
+_lg2, live.SERVED_BASE, _secs = [], {}, live.BASE_READ_SECS
+_real_log, live.log, live.BASE_READ_SECS = live.log, _lg2.append, 0.3
+try:
+    _t0 = _time.time()
+    r_slow = live.look_context("c4d", dict(ck, model="tinker://slow/sampler_weights/w"), _SlowSmp())
+    _dt = _time.time() - _t0
+finally:
+    live.log, live.BASE_READ_SECS = _real_log, _secs
+check("live.look_context: a read with no answer within BASE_READ_SECS costs the look that long, then 32,768 and a log "
+      "line; nothing is kept, so the next look reads again; the bound is 15 s",
+      r_slow == (agent.CONTEXT, None) and _dt < 2.0 and len(_lg2) == 1 and "no answer within 0.3 s" in _lg2[0]
+      and "tinker://slow/sampler_weights/w" not in live.SERVED_BASE and live.BASE_READ_SECS == 15.0, (_dt, _lg2))
+_src_live = open(live.__file__, encoding="utf-8").read()
+check("live: run_gptoss checks the context on the look's own sampler, passes it to the look and records it",
+      "look_ctx, served = look_context(name, meta, smp)" in _src_live and "context=look_ctx, book=" in _src_live
+      and "look_context=look_ctx, served_base=served" in _src_live and "context=context_of(meta), book=" not in _src_live)
 check("live: a base_model that is not gpt-oss is ignored", live.base_model_of({"model": "base", "base_model": "Qwen/Qwen3"}) == live.BASE)
 check("live: switch_bad quiet on the planned sleeves", live.switch_bad(meta) == [] and live.switch_bad(v) == [])
 

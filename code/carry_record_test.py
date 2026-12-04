@@ -171,7 +171,10 @@ with tempfile.TemporaryDirectory() as d:
            check("gap in $ and as % of value", abs(n4["gap_usd"] - 27.5) < 1e-9 and abs(n4["gap_pct"] - 100 * 27.5 / v) < 1e-12),
            check("no beta history: beta 1.0, so beta_net = net_x; chip 0", abs(n4["beta_net"] - n4["net_x"]) < 1e-12
                  and n4["chip_tilt"] == 0.0),
-           check("top names by weight", n4["top5"].startswith("LNG L ") and "SHT S " in n4["top5"], n4["top5"])]
+           check("top names by weight", n4["top5"].startswith("LNG L ") and "SHT S " in n4["top5"], n4["top5"]),
+           check("no outside-hours fill: the leg and its counts are 0 on every night",
+                 all(r["n_outside"] == 0 and r["outside_usd"] == 0 and r["outside_com_usd"] == 0 and r["n_outside_approx"] == 0
+                     for r in nrow))]
 
     # files: re-running a night replaces its rows
     a1 = rows(out / "positions.csv")
@@ -297,4 +300,109 @@ with tempfile.TemporaryDirectory() as d:
                  C.recent_names(10, Path(d) / "no-such-root", "2026-11-16") == set())]
     wl(r7 / "runs/splits.jsonl", [{"symbol": "NEWCO", "ex_date": "20261113", "ratio": 3}, {"symbol": "NEWCO", "ex_date": "20261113", "ratio": 3}])
     ok += [check("a split row written twice is read once", len(C.Ledgers(r7).splits) == 1)]
+
+    # outside-hours fills (Week 8; the Researcher's spec, 26 Nov). Night 3->4 Nov of a: SELL 4 LNG (held at the close) at
+    # 17:30 on 3 Nov, BUY 20 NEW (a new name) at 07:10 on 4 Nov, sold in the session. Night 4->5 Nov: an MOC stamped 16:00:15
+    # (no outsideRth: the session's) and an outsideRth LMT stamped 16:00:15 (outside). Weekend night 6->9 Nov: BUY 2 LNG on
+    # Sunday at 20:00. b, restarted on Monday 9 Nov: SELL 100 FRI at 17:30 on Friday 6 Nov, in no run.
+    r8 = fresh("outside")
+    daily(r8, "NEW", {"20261104": (30.6, 31.0)})
+    bars30(r8, "NEW", {"20261104": (30.6, 31.0)})
+    for sym in ("MOC1", "OHL"):
+        daily(r8, sym, {"20261104": (40.0, 40.0), "20261105": (41.0, 41.0)})
+        bars30(r8, sym, {"20261104": (40.0, 40.0), "20261105": (41.0, 41.0)})
+    x_lng = fill("a", "LNG", "SLD", 4, 101.5, "20261103", "17:30:00")
+    x_new = fill("a", "NEW", "BOT", 20, 30.0, "20261104", "07:10:00")
+    x_moc = fill("a", "MOC1", "BOT", 10, 40.0, "20261104", "16:00:15")
+    x_ohl = fill("a", "OHL", "BOT", 10, 40.0, "20261104", "16:00:15")
+    with (r8 / "runs/archive/week1/fills.jsonl").open("a", encoding="utf-8") as f:
+        f.write("".join(json.dumps(x) + "\n" for x in [
+            x_lng, x_new, fill("a", "NEW", "SLD", 20, 31.0, "20261104", "10:30:00"), x_moc, x_ohl,
+            fill("a", "MOC1", "SLD", 10, 41.0, "20261105", "10:00:00"), fill("a", "OHL", "SLD", 10, 41.0, "20261105", "10:00:00"),
+            fill("b", "FRI", "SLD", 100, 10.5, "20261106", "17:30:00")]))
+    x_sun = fill("a", "LNG", "BOT", 2, 106.0, "20261108", "20:00:00")
+    with (r8 / "runs/fills.jsonl").open("a", encoding="utf-8") as f:
+        f.write(json.dumps(x_sun) + "\n")
+    wl(r8 / "runs/archive/week1/orders.jsonl", [
+        {"time": "2026-11-04T20:00:00+00:00", "sleeve": "a", "ref": x_moc["ref"], "symbol": "MOC1", "action": "BUY",
+         "quantity": 10, "order_type": "MOC", "limit": None, "tif": "DAY", "fields": {}},
+        {"time": "2026-11-04T20:00:00+00:00", "sleeve": "a", "ref": x_ohl["ref"], "symbol": "OHL", "action": "BUY",
+         "quantity": 10, "order_type": "LMT", "limit": 40.0, "tif": "DAY", "fields": {"outsideRth": True}}])
+    look(r8, "20261104", "a-0900", [("LNG", 6, 101.0), ("SHT", -5, 50.5), ("NEW", 20, 30.0)], "0900")
+    pr8, nr8 = C.record(r8, Path(d) / "carry-outside")
+    P8 = {(r["sleeve"], r["D"], r["sym"]): r for r in pr8}
+    N8 = {(r["sleeve"], r["D"]): r for r in nr8}
+
+    # the sleeve's value from its fills alone, independent of carry_record: 30000 less what the kept fills cost, plus the
+    # shares they leave on `day` (SPL's 3-for-1 from 5 Nov applied) at the given unadjusted prices
+    by = {}
+    for p in (r8 / "runs/archive/week1/fills.jsonl", r8 / "runs/fills.jsonl"):
+        for line in p.read_text(encoding="utf-8").splitlines():
+            by[json.loads(line)["exec_id"]] = json.loads(line)
+    fa = [x for x in by.values() if x["sleeve"] == "a"]
+    dt = lambda x: (x["time"][:8], x["time"][9:17])
+
+    def value(keep, day, prices):
+        cash, q = 30000.0, {}
+        for x in fa:
+            if keep(x):
+                n = x["shares"] if x["side"] == "BOT" else -x["shares"]
+                cash -= n * x["price"] + x["commission"]
+                q[x["symbol"]] = q.get(x["symbol"], 0) + n * (3 if x["symbol"] == "SPL" and dt(x)[0] < "20261105" <= day else 1)
+        return cash + sum(n * prices[s] for s, n in q.items() if n)
+
+    at_close = lambda P: (lambda x: dt(x) <= (P, "16:00:00") or (x["exec_id"] == x_moc["exec_id"] and dt(x)[0] <= P))
+    at_open = lambda D: (lambda x: dt(x) < (D, "09:30:00"))
+    v_c3 = value(at_close("20261103"), "20261103", {"LNG": 101.0, "SHT": 50.5})
+    v_o4 = value(at_open("20261104"), "20261104", {"LNG": 103.0, "SHT": 49.0, "NEW": 30.6})
+    v_c4 = value(at_close("20261104"), "20261104", {"LNG": 104.0, "SPL": 300.0, "DIV": 50.0, "NOB": 30.0, "MOC1": 40.0})
+    v_o5 = value(at_open("20261105"), "20261105", {"LNG": 104.0, "SPL": 99.0, "DIV": 49.6, "NOB": 31.0, "MOC1": 41.0, "OHL": 41.0})
+    v_c6 = value(at_close("20261106"), "20261106", {"LNG": 105.0})
+    v_o9 = value(at_open("20261109"), "20261109", {"LNG": 107.0})
+    o4, o5, o9 = N8[("a", "20261104")], N8[("a", "20261105")], N8[("a", "20261109")]
+    lng4 = P8[("a", "20261104", "LNG")]
+    ok += [check("outside-hours fills either side of midnight (17:30 SELL of a held name, 07:10 BUY of a new one): "
+                 "gap + outside leg = value at the open - value at the close, to the cent",
+                 abs(o4["gap_usd"] + o4["outside_usd"] - (v_o4 - v_c3)) < 0.005 and abs(o4["value_P"] - v_c3) < 0.005,
+                 (o4["gap_usd"], o4["outside_usd"], v_o4 - v_c3)),
+           check("the leg: -4 x (103 - 101.5) + 20 x (30.6 - 30.0), less 2 commissions; 2 fills, both opens exact",
+                 o4["n_outside"] == 2 and abs(o4["outside_usd"] - 4.0) < 1e-9 and abs(o4["outside_com_usd"] - 2.0) < 1e-9
+                 and o4["n_outside_approx"] == 0, (o4["n_outside"], o4["outside_usd"], o4["outside_com_usd"])),
+           check("the gap leg is the book at the close: LNG 10 (not 6), the gap 27.5 and the value as without those fills",
+                 lng4["q"] == 10 and abs(o4["gap_usd"] - 27.5) < 1e-9 and abs(o4["value_P"] - v) < 1e-9
+                 and o4["positions"] == 2, (lng4["q"], o4["gap_usd"], o4["value_P"])),
+           check("the session leg starts from the book at the open: 4 LNG exited, 10 x (104 - 103) - 4 x (104 - 103)",
+                 lng4["exited"] == 4 and abs(lng4["pnl_sess"] - 6.0) < 1e-9 and P8[("a", "20261105", "LNG")]["q"] == 6,
+                 (lng4["exited"], lng4["pnl_sess"])),
+           check("a name bought outside hours and sold in the session is not carried",
+                 ("a", "20261104", "NEW") not in P8 and ("a", "20261105", "NEW") not in P8),
+           check("D's first look is checked against the close book plus the night's fills before it",
+                 o4["first_look_ok"] is True, o4["first_look_ok"]),
+           check("an MOC stamped 16:00:15 is in the close book; an outsideRth LMT stamped 16:00:15 is outside hours",
+                 P8.get(("a", "20261105", "MOC1"), {}).get("q") == 10 and ("a", "20261105", "OHL") not in P8
+                 and o5["n_outside"] == 1 and abs(o5["outside_usd"] - 9.0) < 1e-9, (o5["n_outside"], o5["outside_usd"])),
+           check("the night across a split and a dividend: gap + outside leg = value at the open - value at the close",
+                 abs(o5["gap_usd"] + o5["outside_usd"] - (v_o5 - v_c4)) < 0.005 and abs(o5["value_P"] - v_c4) < 0.005,
+                 (o5["gap_usd"], o5["outside_usd"], v_o5 - v_c4)),
+           check("a Sunday 20:00 fill is the weekend night's: 2 x (107 - 106) - 1, and the identity holds",
+                 o9["n_outside"] == 1 and abs(o9["outside_usd"] - 1.0) < 1e-9 and abs(o9["gap_usd"] - 12.0) < 1e-9
+                 and abs(o9["gap_usd"] + o9["outside_usd"] - (v_o9 - v_c6)) < 0.005, (o9["gap_usd"], o9["outside_usd"], v_o9 - v_c6)),
+           check("a restarted sleeve's Friday 17:30 fill is in no run: b's new run starts at its cash",
+                 ("b", "20261109") not in N8 and abs(N8[("b", "20261110")]["value_P"] - 30000.0) < 1e-9
+                 and N8[("b", "20261110")]["n_outside"] == 0, N8[("b", "20261110")]["value_P"]),
+           check("the new columns come after every existing one", C.NIGHT_COLS[-4:] == ["n_outside", "outside_usd", "outside_com_usd",
+                 "n_outside_approx"] and rows(Path(d) / "carry-outside" / "nights.csv")[0]["n_outside"] in ("0", "1", "2"))]
+
+    # the sessions: 09:30:00 to the close, both included; 13:00 on a half day, as live.HALF_DAYS
+    import re
+    import types
+    live_half = re.search(r"^HALF_DAYS = (\{[^}]*\})", (C.ROOT / "live.py").read_text(encoding="utf-8"), re.M).group(1)
+    nL, cal = types.SimpleNamespace(orders={}), ["20261125", "20261127", "20261130"]
+    no = lambda dd, t: C.night_of(nL, {"d": dd, "t": t}, cal, set(cal))
+    ok += [check("HALF_DAYS is live.HALF_DAYS", C.HALF_DAYS == {C.ymd(x) for x in eval(live_half)}, sorted(C.HALF_DAYS)),
+           check("which night a fill is in: the close and the open in the session, 13:00 on a half day, a holiday's in the night",
+                 no("20261125", "16:00:00") == ("20261125", False) and no("20261125", "16:00:01") == ("20261127", True)
+                 and no("20261126", "12:00:00") == ("20261127", True) and no("20261127", "09:29:59") == ("20261127", True)
+                 and no("20261127", "09:30:00") == ("20261127", False) and no("20261127", "13:00:00") == ("20261127", False)
+                 and no("20261127", "13:30:00") == ("20261130", True) and no("20261130", "17:00:00") == (None, True))]
 print("ALL OK" if all(ok) else "FAILED")

@@ -553,8 +553,9 @@ def main():
     doc = re.compile(r'\A"""(.*?)"""', re.S)        # the module's docstring, which names ML4's extra parameter from 15 Nov
     check("0. ml_tools.py is HEAD's, or HEAD's with only its VERSIONS line and docstring changed",
           doc.sub("DOC", norm(h_ml), count=1) == doc.sub("DOC", norm(w_ml), count=1))
-    check("0. ml_tools.VERSIONS pins ML4 to forecast4, ML2 and ML3 as before",
-          ml_tools.VERSIONS == {"ML2": "forecast", "ML3": "forecast3", "ML4": "forecast4"}, str(ml_tools.VERSIONS))
+    check("0. ml_tools.VERSIONS pins ML4 to forecast4, ML2 and ML3 as before (and ML5 to forecast5, 30 Nov)",
+          ml_tools.VERSIONS == {"ML2": "forecast", "ML3": "forecast3", "ML4": "forecast4", "ML5": "forecast5"},
+          str(ml_tools.VERSIONS))
     m3 = (ROOT / "runs" / "ml" / "research" / "ml3_model_amend1.json").read_bytes().replace(b"\r\n", b"\n")
     m4 = MODEL4.read_bytes().replace(b"\r\n", b"\n")
     check("0. ml4_gap1_model.json is a byte copy of ML3's fit (line endings aside)", m3 == m4, hashlib.sha256(m4).hexdigest()[:16])

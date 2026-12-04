@@ -114,7 +114,7 @@ check("cadence_of", live.cadence_of(dict(b, cadence=15)) == 15 and live.cadence_
 check("quarter_sleeves", live.quarter_sleeves({"q1": dict(b, cadence=15), "h": b, "q2": dict(b, cadence=15)}) == ["q1", "q2"])
 names = [n for n, _ in live.JOBS]
 check("JOBS: half-hour and quarter-hour looks in time order", names[:4] == ["refresh", "look-0900", "look-0915", "look-0930"]
-      and names[-3:] == ["look-1530", "look-1545", "record"] and len(names) == 30)
+      and names[-4:] == ["look-1530", "look-1545", "record", "sync"] and len(names) == 31)   # Week 8: the evening sync
 
 # 6. loop(): a quarter-hour look runs only the 15-minute sleeves, in its own 12-minute window; none without such sleeves
 tmp = Path(tempfile.mkdtemp())

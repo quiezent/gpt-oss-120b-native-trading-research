@@ -135,6 +135,18 @@ CLOSE_DESC_V2 = ("close_only true marks an order meant only to close. An order w
                  "is one with no position or on the wrong side. Between those checks one can fill and open a position if "
                  "another order closes it first.")
 CLOSE_DESC = CLOSE_DESC_V2 if co.V2 else CLOSE_DESC_V1
+# Week 8 (Clayton, 26 Nov: the outside-hours order, "Both for Monday"): a sleeve with sleeves.json "outside_hours" true.
+# The Trading Model Researcher's final words (Sun 29 Nov 12:16 ET; the 5.88% sentence is the Gateway Owner's measured fact).
+# Its last sentence, a correction (the Researcher, Sun 29 Nov 20:40 ET): the system text says "DAY orders expire at the
+# close", false for an outside_hours order; the Gateway Owner measured 119 LMT DAY outsideRth orders sent at 13:05 ET on
+# Fri 27 Nov working and filling until 16:31:59 ET, none working at about 19:00; IBKR documents 04:00-20:00 ET.
+OUTSIDE_DESC = ("outside_hours: true lets this LMT order also work outside the regular session, in IBKR's pre-market and "
+                "after-hours trading, and it can fill there. It applies to LMT orders only, and not to a close_only order. "
+                "Outside the regular session fewer shares trade and a name may not trade at all. Before the open, IBKR has "
+                "cancelled a limit priced more than 5.88% from its own current market price, which can differ from the last "
+                "trade. STP, STP LMT and TRAIL orders trigger only in the regular session. A DAY order marked outside_hours "
+                "does not end at the close: it keeps working in that day's after-hours trading, by IBKR's hours until 20:00 "
+                "ET (earlier after a 13:00 close).")
 HELD_LINE = ("(held: a close_only order that is not at the broker, so it cannot fill; it goes out when the order it "
              "waits for fills, for those fills; it is cancelled if that order ends with nothing for it to close, "
              "and a DAY one at the close.)")
@@ -329,10 +341,24 @@ def symbol_list(x):
     return [s for s in re.split(r"[,\s]+", x) if s] if isinstance(x, str) else x
 
 
-def run(gw, name, args, ml_tool=None, sleeve_value=None, look=None):
+def stats_symbols(syms):
+    """(shown, not shown) for a stats call's "symbols" (after symbol_list): each entry upper-cased and split on commas, so a
+    list item "AAPL, MSFT" is two symbols, while "BRK B" stays one (the Researcher, 1 Dec 2026); empty ones dropped; distinct,
+    in the order given; the first MAX_STATS shown. Pass a string through symbol_list first (a string here is read letter by
+    letter); a dict gives its keys and a tuple its items, as before; a number, bool or None raises TypeError, as before."""
+    out = []
+    for s in syms:
+        out += [p.strip() for p in str(s).upper().split(",")]
+    asked = [s for s in dict.fromkeys(out) if s]
+    return asked[:MAX_STATS], asked[MAX_STATS:]
+
+
+def run(gw, name, args, ml_tool=None, sleeve_value=None, look=None, book=None):
     """Execute one research tool; returns text. Errors come back as text, verbatim. ml_tool: the sleeve's forecast tool
     version (ml_tools.py); sleeve_value (the sleeve's value in its state) and look (a key that is the same for every call
-    of one look and new at the next) go to the forecast tool as they are (ML2.3 and ML3.1, fixes 1 and 4)."""
+    of one look and new at the next) go to the forecast tool as they are (ML2.3 and ML3.1, fixes 1 and 4). book: ML5's
+    book (live.book_for), passed to the forecast module only when it is not None and the module draws a book line (has
+    book_of); ML2 to ML4 take no such argument and are never given one."""
     try:
         if not isinstance(args, dict):
             return "error: arguments must be a JSON object"
@@ -402,9 +428,14 @@ def run(gw, name, args, ml_tool=None, sleeve_value=None, look=None):
                                   "filing may be longer]" if edgar else f"\n[cut at 4,000 of {len(text):,} characters]")
         if name == "forecast":                     # the ML arm's tool (ml_tools.py); only -ml sleeves are offered it
             import ml_tools
-            return ml_tools.module(ml_tool).run(gw, args, sleeve_value=sleeve_value, look=look)
+            mod = ml_tools.module(ml_tool)          # a book goes only to a module that draws one (book_of: ML5)
+            return mod.run(gw, args, sleeve_value=sleeve_value, look=look,
+                           **({"book": book} if book is not None and callable(getattr(mod, "book_of", None)) else {}))
         if name == "stats":
-            syms = [str(s).upper().strip() for s in (args.get("symbols") or [])][:MAX_STATS]
+            # Distinct symbols in the order given, the first MAX_STATS shown; the rest are named on the last line (the Trading
+            # Model Researcher's words, Tue 1 Dec 2026: cand4 asked 13 at its first look and got 10 rows, with no word on
+            # XLY, XLI and XLC). Before, the first 10 entries were taken as given, a repeated one using up a row.
+            syms, left = stats_symbols(args.get("symbols") or [])
             if not syms:
                 return "error: give at least one symbol"
             pct = lambda v: "na" if v is None else f"{100 * v:.1f}"
@@ -418,6 +449,8 @@ def run(gw, name, args, ml_tool=None, sleeve_value=None, look=None):
                                        _f(r.get("high_13w")), _f(r.get("low_52w")), _f(r.get("high_52w")),
                                        "na" if r.get("avg_volume") is None else f"{r['avg_volume']:,.0f}", str(r.get("borrow") or "na"),
                                        "na" if sh is None else f"{sh:,.0f}"]))
+            if left:
+                lines.append(f"stats shows {MAX_STATS} symbols a call; not shown: {', '.join(left)}.")
             return "\n".join(lines)
         if name == "scanner":
             n = max(1, min(int(args.get("rows") or 15), 25))
@@ -450,5 +483,9 @@ def symbols_in(name, args):
         return [str(args.get("symbol", "")).upper().strip()]
     if name in ("quote", "stats", "forecast"):
         syms = symbol_list(args.get("symbols") or [])                  # a string as run() reads it: "AMAT, NVDA" is two
-        return [] if isinstance(syms, (int, float)) else [str(s).upper().strip() for s in syms]   # the model can send {"symbols": 5}
+        if isinstance(syms, (int, float)):                             # the model can send {"symbols": 5}
+            return []
+        if name == "stats":         # only the symbols the result shows (the Researcher, 1 Dec 2026): one named on the
+            return stats_symbols(syms)[0]   # "not shown" line is not researched by that call
+        return [str(s).upper().strip() for s in syms]
     return []

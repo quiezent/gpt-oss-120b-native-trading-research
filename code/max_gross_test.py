@@ -21,6 +21,15 @@ import trader
 ok = []
 ROOT = Path(__file__).resolve().parent
 
+# 30 Nov 2026 (the Researcher): both market-table legends say an ETF's beta is not shrunk. The one change to the system
+# text since the reference commit: the old text must hold the old legend exactly once, and nothing else may differ.
+BETA_OLD = "beta = 60-session beta to SPY, shrunk one third toward 1"
+BETA_NEW = "beta = 60-session beta to SPY (a stock's is shrunk one third toward 1; an ETF's is not)"
+
+
+def legend(s):
+    return s.replace(BETA_OLD, BETA_NEW) if isinstance(s, str) and s.count(BETA_OLD) == 1 else None
+
 
 def check(name, good, detail=""):
     ok.append(bool(good))
@@ -38,8 +47,9 @@ spec.loader.exec_module(before)
 
 day = date(2026, 11, 16)
 cases = [(size, ml, news, kelly) for size in (30000, 90000) for ml in (False, True) for news in (False, True) for kelly in (False, True)]
-check("default: the system prompt is byte-identical to d4fcbc5 (16 cases)",
-      all(trader.live_system(s, day, ml=m, news=n, kelly=k) == before.live_system(s, day, ml=m, news=n, kelly=k) for s, m, n, k in cases))
+check("default: the system prompt is byte-identical to d4fcbc5, the beta legend aside (16 cases)",
+      all(trader.live_system(s, day, ml=m, news=n, kelly=k) == legend(before.live_system(s, day, ml=m, news=n, kelly=k))
+          for s, m, n, k in cases))
 check("max_gross 2.0 is the default text", trader.live_system(90000, day, ml=True, max_gross=2.0) == trader.live_system(90000, day, ml=True))
 
 base = trader.live_system(90000, day, ml=True)

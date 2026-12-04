@@ -3,7 +3,8 @@ frozen 15 Nov 2026; Clayton, 14 Nov: calculators "Go.", and "Ok, let's go with 3
 
 Nothing is placed: the framework's whatif_many sets whatIf on every order and raises GatewayError if one ever lost it. Every
 margin figure is the whole paper account's (the sleeves share one account), IBKR's own, at IBKR's own last price. The
-order's value and the trail are computed here from the look's cached prices (no new quote request). No check blocks,
+order's value and the trail are computed here: with QUOTE_WORDS (Thu 3 Dec) from a quote the look read or the check reads
+on its own connection (QuoteCache), else from the look's prices; with it off from the look's prices. No check blocks,
 delays or changes an order: submit is unchanged, and PaperWorld.act runs no what-if.
 
 Used by agent.gptoss_look (live.py hands it one shared client-17 connection, "trader-whatif", for a look) and by
@@ -11,9 +12,11 @@ mcp_server.py (the Claude sleeves' process runs its what-ifs on its own research
 correction 6 and its README, so no second holder of 17 exists). The text-A control gets neither.
 """
 
+import os
 import threading
-from datetime import datetime
+from datetime import datetime, timezone
 
+import close_only as co
 import tools
 import trader
 
@@ -23,18 +26,33 @@ MAX_ORDERS = 20
 WHATIF_TIMEOUT = 10.0   # s, whatif_many's own default
 
 # The description shown to the model: the spec's text with the checker's frozen corrections of 15 Nov (facts only).
-CHECK_DESC = (
+_CHECK_BODY = (
     "IBKR's what-if for the orders you give; nothing is placed. Give up to 20 orders exactly as for submit. For each order: "
     "IBKR's own figures for the whole paper account if it filled (initial margin after, equity with loan after, commission or "
     "IBKR's range) and IBKR's error text when it gives one (201: initial margin after would exceed equity with loan after, and IBKR "
-    "refuses such an order); the order's value as a multiple of your sleeve's value; what it does to your sleeve's position and "
-    "to the account's net position in that symbol (all sleeves together, with resting orders on the same side counted as filled, as IBKR "
+    "refuses such an order); the order's value as a multiple of your sleeve's value; what it does to your sleeve's position "
+    # the Researcher's clause (WORDS_FINAL, 1 Dec 2026), with close_only v2.1 only: with the switch off the check says neither
+    + ("(for a close_only order: whether your position covers it at the check, and any order it could be held for) "
+       if co.V2 else "") +
+    "and to the account's net position in that symbol (all sleeves together, with resting orders on the same side counted as filled, as IBKR "
     "counts them); for TRAIL, the trail in dollars. IBKR's what-if checks each order alone, and prices margin at its own last "
     "price, which can differ from your delayed quote. The all-orders line is computed here from IBKR's figures, not by IBKR, and "
     "leaves out orders that lower initial margin. From 15:50 ET IBKR requires SMA not to be negative: SMA falls by half the value "
     "of each opening trade, long or short, rises by half of each closing trade, and is never below equity with loan minus half "
     "of gross. IBKR's documented rule: when excess liquidity is below zero it can close positions in the account. It did so "
-    "on this account at 15:51 ET on Mon 16 Nov 2026. Up to 3 calls a look; they are not research calls.")
+    "on this account at 15:51 ET on Mon 16 Nov 2026. ")
+# The limit's sentences, the Trading Model Researcher's redraft of Mon 30 Nov 2026 evening (from agent.py's check branch and
+# cap_text): through 261bf6f7 they read "Up to 3 calls a look; they are not research calls.", and in 34 of 1,106 recorded
+# looks of 23-30 Nov (both of two readers agreeing) a gpt-oss sleeve read that as a limit on its research or on all its
+# calls (in 7 it skipped research on it). What they say: at most MAX_CHECKS counted checks; at most MAX_TRIES check_orders
+# calls run, whatever failed; a check never touches the research count. The first draft ("it does not limit your research
+# calls") stayed out of 261bf6f7: calls past the limit end the look (the review of 30 Nov, wf_96ce4c52-2fb). The gpt-oss and
+# Inkling looks share this form (spec_for); the Claude sleeves' MCP tool keeps the old words (CHECK_DESC_MCP), and so does
+# CLAUDE_LINE: Fable did not misread them.
+CHECK_DESC = _CHECK_BODY + ("check_orders: up to 3 checks a look are counted (a result says when a check did not count), and "
+                            "no more than 4 check_orders calls are run in a look. A check_orders call is not a research call "
+                            "and does not use one up.")
+CHECK_DESC_MCP = _CHECK_BODY + "Up to 3 calls a look; they are not research calls."
 # The sentence before "Up to 3 calls" read "It has not happened on this account." through aa3224c; IBKR liquidated at 15:51
 # ET on Mon 16 Nov 2026 (book_liquidation.py), so it was no longer true (the review of 16 Nov evening): a fact corrected.
 # submit's own words for its place field. Through 2382e0d this read "Orders to check, as for submit.", and gpt-oss took the
@@ -46,6 +64,18 @@ _place = trader.TOOL_LIVE["parameters"]["properties"]["place"]          # text B
 CHECK_SPEC = {"name": "check_orders", "description": CHECK_DESC,
               "parameters": {"type": "object", "properties": {"place": {**_place, "description": PLACE_DESC}},
                              "required": ["place"]}}
+# Week 8 (the Trading Model Researcher, Sun 29 Nov): "Give up to 20 orders exactly as for submit" was false for the
+# outside_hours field, which an outside_hours sleeve's submit form (TOOL_LIVE_OH) has and CHECK_SPEC's items had not. The
+# check already took the field (clean_order, whatif_args' outsideRth); now its form has it, with the field's own words.
+_place_oh = trader.TOOL_LIVE_OH["parameters"]["properties"]["place"]
+CHECK_SPEC_OH = {**CHECK_SPEC, "parameters": {"type": "object",
+                                              "properties": {"place": {**_place_oh, "description": PLACE_DESC}},
+                                              "required": ["place"]}}
+
+
+def spec_for(submit_tool=None):
+    """check_orders' form for a sleeve whose submit form is submit_tool: CHECK_SPEC_OH beside TOOL_LIVE_OH, else CHECK_SPEC."""
+    return CHECK_SPEC_OH if submit_tool is not None and submit_tool == trader.TOOL_LIVE_OH else CHECK_SPEC
 CLAUDE_LINE = "check_orders: IBKR's what-if, up to 3 calls a look, not research calls."   # the checker's sentence, 15 Nov
 CAP_TEXT = f"check limit reached ({MAX_CHECKS} of {MAX_CHECKS}); no further check is run this look."
 # Every call counts here, served or not (review, 15 Nov: with uncounted failures unbounded, a gpt-oss look could spend its
@@ -165,7 +195,8 @@ def read_account(link, log=None, reconnect=True):
 
 def context(st, feats, live, sleeves, looking, sleeve=None, own_limit=None, marks=False):
     """What a check needs from the look, built once with the sleeve's state: its value and positions (its ledger), the
-    look's prices (delayed last during the session, else the last close; no new quote request), the number of sleeves in
+    look's prices (the last close; with QUOTE_WORDS off, the look's delayed last during the session over it: with it on,
+    the look-start quotes are QuoteCache rows, priced and worded by the check), the number of sleeves in
     the sleeves file and the number that look in this round. JSON-able, for the Claude path's file. sleeve and
     own_limit (trader.own_limit_of; 18 Nov): with a limit, the check's answer ends with the sleeve's own line
     (own_limit.check_block), which needs the state's gross and the sleeve's name for its resting orders. marks: held
@@ -174,9 +205,12 @@ def context(st, feats, live, sleeves, looking, sleeve=None, own_limit=None, mark
     review of 18 Nov evening: they came in with the limit, but they are a price fact, not a limit piece)."""
     prices = {s: [float(x["close"]), "last close"] for s, x in (feats or {}).items()
               if isinstance(x, dict) and isinstance(x.get("close"), (int, float)) and x["close"] == x["close"] and x["close"] > 0}
-    prices.update({s: [float(p), "delayed last"] for s, p in (live or {}).items() if isinstance(p, (int, float)) and p > 0})
+    if not QUOTE_WORDS:                     # with the quote words the look-start quotes are QuoteCache rows (cases a-c, f)
+        prices.update({s: [float(p), "delayed last"] for s, p in (live or {}).items() if isinstance(p, (int, float)) and p > 0})
     out = {"value": float(st["value"]), "positions": {p["symbol"]: p["quantity"] for p in st.get("positions") or []},
            "prices": prices, "sleeves": int(sleeves), "looking": int(looking)}
+    if sleeve:                              # the sleeve's ledger is read at the check for its position (3 Dec words)
+        out["sleeve"] = sleeve
     if own_limit:
         out.update(own_limit=float(own_limit), gross=float(st["gross"]), sleeve=sleeve)
     if own_limit or marks:
@@ -219,6 +253,8 @@ def whatif_args(o):
         typ, tif = "MKT", "OPG"
     if typ == "TRAIL" and o["trail_percent"] is not None:
         fields["trailingPercent"] = float(o["trail_percent"])
+    if o.get("outside_hours"):                   # Week 8: as trader.broker_form sends it
+        fields["outsideRth"] = True
     return {"symbol": o["symbol"], "action": o["action"], "quantity": o["quantity"], "order_type": typ, "limit": limit,
             "aux": aux, "tif": tif, **fields}
 
@@ -248,22 +284,199 @@ def _desc(o):
     return f"{o['action']} {o['quantity']} {o['symbol']} {t}{px} {o['tif']}"
 
 
-def _price(o, ctx):
-    """(price, words) for the order's value: its limit, else its stop, else the look's price for the symbol."""
+# ---------------------------------------------------------------- the check's price (Thu 3 Dec; the Researcher's cases a-g)
+# An order with no limit and no stop (and the price a TRAIL's dollar trail is worked from) is valued from a quote by the
+# placing echo's own rule, paper.mark (last, else the midpoint, else the close), with the basis and the quote's time on
+# the line. The quote comes from QuoteCache: the look's own reads on client 10 (research quote and scanner, act, the
+# look-start and pre-market reads) kept with their read time; a symbol with none at most FRESH_S old is read once a check
+# on its own connection (client 20 "trader-checkquote", the TWS Gateway Owner, 1 Dec; a Claude sleeve's MCP client),
+# bounded and never raising or reconnecting; else an older row (with its read time), else the look's price with the
+# reason. TRADER_CHECK_QUOTES=0 keeps the look's prices as through 2 Dec (the label "delayed last" included).
+QUOTE_WORDS = os.environ.get("TRADER_CHECK_QUOTES", "1") != "0"
+FRESH_S = 120          # s: a row this old or less prints its trade time only (cases a-e); older ones add the read time (f)
+READ_CAP = 10          # names a read (the Owner: about 8-10, under IBKR's 100 lines shared by every client)
+QREAD_TIMEOUT = 8.0    # s, a read's own wait (gw.quotes timeout). Measured on client 11, Wed 2 Dec 08:43 ET (pre-open):
+                       # 1 name 1.3 s, 5 names 4.2 s, 20 names 5.01 s; in session (Tue 09:53 ET) 5 in 1.75 s, 20 in 3.17 s
+QLOCK_WAIT = 3.0       # s, the most a read waits for its connection's lock (a what-if on the MCP client holds it)
+
+
+def _pos(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and x == x and x > 0
+
+
+def _usable(r):
+    """A row with a price paper.mark can use: no error, and a last, both a bid and an ask, or a close (a timed_out row
+    with a price is an ordinary row; an empty one, as during a link loss, is not)."""
+    return (isinstance(r, dict) and not r.get("error") and r.get("symbol")
+            and (_pos(r.get("last")) or (_pos(r.get("bid")) and _pos(r.get("ask"))) or _pos(r.get("close"))))
+
+
+class QuoteCache:
+    """One look's quote rows by symbol, each with the time it was read (ET). Thread-safe. reader: the gateway a check reads
+    its misses on (or a callable giving it), None for no reads. seed: {sym: row with "read" (ISO)} (the Claude path's
+    check.json). off: why reads stopped for the rest of the look (a raise, or a read that timed out with no price)."""
+
+    def __init__(self, reader=None, seed=None):
+        self._rows, self._lock, self.reader, self.off = {}, threading.Lock(), reader, None
+        for s, r in (seed or {}).items():
+            try:
+                at = datetime.fromisoformat(r["read"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            self.put({k: v for k, v in r.items() if k != "read"}, at)
+
+    def put(self, r, at):
+        """Keep r if usable. A timed-out row is kept only with a last and its trade time (a partial one may simply have
+        stopped before a tick came: the review of 2 Dec), and never over a complete row."""
+        if not _usable(r):
+            return
+        if r.get("timed_out") and not (_pos(r.get("last")) and r.get("last_time")):
+            return
+        with self._lock:
+            old = self._rows.get(r["symbol"])
+            if old is None or (old[1] <= at and not (r.get("timed_out") and not old[0].get("timed_out"))):
+                self._rows[r["symbol"]] = (dict(r), at)
+
+    def get(self, sym):
+        with self._lock:
+            return self._rows.get(sym)
+
+    def wrap(self, quotes):
+        """A gateway's quotes() that also keeps what it returns."""
+        def f(symbols, *a, **k):
+            out = quotes(symbols, *a, **k)
+            at = datetime.now(ET)
+            try:                            # rows come back in request order; only a plain stock symbol's row is kept:
+                for req, r in zip(list(symbols), out or []):   # premarket's ES/NQ futures and regime's VIX index come back
+                    if isinstance(req, str) and isinstance(r, dict) and str(r.get("symbol", "")).upper() == req.upper():
+                        self.put(r, at)     # named "ES", "NQ", "VIX" (ES is also Eversource: the review of 2 Dec)
+            except Exception:               # noqa: BLE001 - keeping a row never costs the caller its quotes
+                pass
+            return out
+        f._qcache = self
+        return f
+
+    def attach(self, gw):
+        """Keep every quotes() read on gw (an instance attribute over the class's method; detach removes it)."""
+        if getattr(getattr(gw, "quotes", None), "_qcache", None) is not self:
+            gw.quotes = self.wrap(type(gw).quotes.__get__(gw) if hasattr(type(gw), "quotes") else gw.quotes)
+        return gw
+
+    @staticmethod
+    def detach(gw):
+        if getattr(getattr(gw, "quotes", None), "_qcache", None) is not None:
+            try:
+                del gw.quotes
+            except AttributeError:
+                pass
+
+    def snapshot(self):
+        """{sym: row + "read"} (JSON-able) for a Claude sleeve's check.json."""
+        with self._lock:
+            return {s: dict(r, read=at.isoformat()) for s, (r, at) in self._rows.items()}
+
+    def rows_for(self, syms, now):
+        """{sym: (row, read_at, fresh)}: a row at most FRESH_S old; else, for the misses, one bounded read; else the
+        newest older row. Never raises."""
+        age = lambda at: (now - at).total_seconds()
+        out, need = {}, []
+        for s in dict.fromkeys(syms):
+            g = self.get(s)
+            if g and age(g[1]) <= FRESH_S:
+                out[s] = (g[0], g[1], True)
+            else:
+                need.append(s)
+        if need and self.reader is not None and self.off is None:
+            try:
+                self._read(need)
+            except Exception as e:          # noqa: BLE001 - a read failure costs the fresh price only
+                self.off = f"{type(e).__name__}: {str(e)[:120]}"
+        for s in need:
+            g = self.get(s)
+            if g:
+                out[s] = (g[0], g[1], age(g[1]) <= FRESH_S)
+        return out
+
+    def _read(self, syms):
+        gw = self.reader() if callable(self.reader) and not hasattr(self.reader, "quotes") else self.reader
+        lock = getattr(gw, "_lock", None)
+        for i in range(0, len(syms), READ_CAP):
+            part = syms[i:i + READ_CAP]
+            got = lock.acquire(timeout=QLOCK_WAIT) if lock is not None else True
+            if not got:                     # busy: these names keep their older row or the look's price this check
+                return
+            try:
+                rows = gw.quotes(part, timeout=QREAD_TIMEOUT)
+            except Exception as e:          # noqa: BLE001 - never a reconnect from here; reads stop for this look
+                self.off = f"{type(e).__name__}: {str(e)[:120]}"
+                return
+            finally:
+                if lock is not None:
+                    lock.release()
+            at = datetime.now(ET)
+            for r in rows or []:
+                self.put(r, at)
+            if rows and all(isinstance(r, dict) and r.get("timed_out") and not _usable(r) for r in rows):
+                self.off = "a read timed out with no price"
+                return
+
+
+def _t_et(row):
+    t = (row or {}).get("last_time")
+    try:
+        return datetime.strptime(t, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).astimezone(ET) if t else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _quote_price(row, at, fresh, now):
+    """(price, words) from a quote row by paper.mark's rule, in the Researcher's words (2 Dec 2026): a, b, c a last
+    trade by when it traded; d a midpoint; e the close; f the same with the read time when the row is older than FRESH_S."""
+    rd = f"{at:%H:%M}"
+    if _pos(row.get("last")):
+        p, t = float(row["last"]), _t_et(row)
+        if t is None:
+            when = "the quote gives no trade time" if fresh else f"the quote, read {rd} ET, gives no trade time"
+        else:
+            when = (f"traded {t:%a} {t.day} {t:%b} {t:%H:%M} ET" if t.date() < now.date()
+                    else f"traded {t:%H:%M} ET, before the open" if (t.hour, t.minute) < (9, 30)
+                    else f"traded {t:%H:%M} ET")
+            if not fresh:
+                when += f"; quote read {rd} ET"
+        return p, f"at the last trade {p:.2f} ({when})"
+    if _pos(row.get("bid")) and _pos(row.get("ask")):
+        b, a = float(row["bid"]), float(row["ask"])
+        why = "the quote has no last trade" if fresh else f"the quote, read {rd} ET, has no last trade"
+        return (b + a) / 2, f"at the midpoint of bid {b:.2f} and ask {a:.2f} ({why})"
+    if _pos(row.get("close")):
+        c = float(row["close"])
+        why = ("the quote has no last trade and not both a bid and an ask" if fresh
+               else f"the quote, read {rd} ET, has no last trade and not both a bid and an ask")
+        return c, f"at the last close {c:.2f} ({why})"
+    return None, None
+
+
+def _price(o, ctx, q=None, tried=False, now=None):
+    """(price, words) for the order's value: its limit, else its stop, else (QUOTE_WORDS) the check's quote row q, else
+    the look's price for the symbol (with "(no quote could be read)" when the check tried to read one)."""
     a = whatif_args(o)
     if a["limit"] is not None:
         return a["limit"], "at its limit"
     if a["aux"] is not None:
         return a["aux"], "at its stop"
+    if q is not None:
+        p, words = _quote_price(q[0], q[1], q[2], now or datetime.now(ET))
+        if p is not None:
+            return p, words
     p = (ctx.get("prices") or {}).get(o["symbol"])
     if p:
-        return float(p[0]), f"at the {p[1]} {float(p[0]):.2f}"
+        return float(p[0]), f"at the {p[1]} {float(p[0]):.2f}" + (" (no quote could be read)" if tried else "")
     return None, None
 
 
-def _value(o, ctx):
+def _value(o, ctx, q=None, tried=False, now=None):
     """'value $X at ... = R.RRx your sleeve's value ($V)', and for TRAIL '; the trail is $T (P x t / 100)'."""
-    p, words = _price(o, ctx)
+    p, words = _price(o, ctx, q, tried, now)
     v = ctx.get("value")
     if p is None:
         out = f"value not known (no price for {o['symbol']} in this look)"
@@ -298,11 +511,132 @@ def _num(q):
     return int(q) if q.is_integer() else q
 
 
-def _sleeve(o, ctx):
-    q0 = _num((ctx.get("positions") or {}).get(o["symbol"], 0) or 0)
+def _parts(o, q0):
+    """({holds}, {effect}) of an order's sleeve sentence on position q0."""
     dq = o["quantity"] if o["action"] == "BUY" else -o["quantity"]
     holds = f"no {o['symbol']}" if q0 == 0 else f"{abs(q0)} {o['symbol']} {'long' if q0 > 0 else 'short'}"
-    return f"Your sleeve holds {holds}; if it fills, it {_effect(q0, dq, lambda m, s: f'your {m}-share {s}')}."
+    return holds, _effect(q0, dq, lambda m, s: f"your {m}-share {s}")
+
+
+def _sleeve(o, ctx):
+    holds, eff = _parts(o, _num((ctx.get("positions") or {}).get(o["symbol"], 0) or 0))
+    return f"Your sleeve holds {holds}; if it fills, it {eff}."
+
+
+# The Trading Model Researcher's final words for the sleeve sentences (Tue 1 Dec 2026, check_words/WORDS_FINAL.md; for the
+# change set of Thu 3 Dec): one position for every sleeve sentence of a result, the sleeve's ledger read at the check (it is
+# not synced, hence the head line's last clause), and for a close_only order (v2.1) whether that position covers it by
+# close_only.fits, as PaperWorld._co_order works it out (legs, groups, cancel-pending legs; an earlier order in this list
+# whose own line said it covers counts as a leg, as act counts one it sent), with the orders it could be held for. Nothing
+# about what submit will do: its 2-second re-read, its cancels and its own reads come after the check.
+# The Researcher's head line of 2 Dec (the verifier's note: a close_only line counts earlier covered exits in the list as
+# legs and names earlier entries, so "takes its order alone" was not true of it): every sleeve sentence takes h at the
+# check with no earlier order's fill applied; an earlier exit counted as a leg is an unfilled order, which agrees.
+HEAD_POSITION = ("Your sleeve's positions below are the desk's record at this check, taken as if no order of this list had "
+                 "filled; that record can be a recent fill behind the broker.")
+CO_COVERS = "Your sleeve holds {holds}; close_only, and your position covers it at this check: if it fills, it {effect}."
+CO_NOT = "Your sleeve holds {holds}; close_only, and your position does not cover it at this check"
+CO_BESIDE = (" beside your other close_only orders there that could fill at the same moment (this check does not see your "
+             "submit's cancels, which go before its orders)")
+CO_AUCTION = "; a MOO, MOC or LOC is not held"
+CO_HELD_FOR = "; it could be held for "
+CO_NONE = "; no order it could be held for is at the broker or earlier in this list"
+CO_UNREAD = ("Your sleeve holds {holds}; close_only: this check's read of the broker failed, so it does not say whether your "
+             "position covers it.")
+# The broker read not made: checks.Link skips it once a read got no reply (Link.slow; the round's account read before the
+# looks or an earlier check). The Researcher's words, 2 Dec 2026 (the build's review: C3's "failed" was false there).
+CO_SKIPPED = ("Your sleeve holds {holds}; close_only: this check did not read your open orders (skipped after an earlier read "
+              "got no reply), so it does not say whether your position covers it.")   # true also when another lane's timeout
+                                            # marked the shared link slow after this check's account read (the second review)
+# The ledger not read (a torn line, an unknown sleeve, no sleeve in the context): a close_only order no longer gets the
+# sentence this change removes; the others keep theirs on the look's state (the Researcher, 2 Dec 2026).
+CO_NO_LEDGER = ("Your sleeve held {holds} at the start of this look; close_only: this check could not read the desk's records, "
+                "so it does not say whether your position covers it.")   # fills, sleeves or orders file (the Researcher, 2 Dec)
+
+
+def _named(o):
+    """'BUY 30 NVDA MOO': an order of this list as the model wrote it (action, size, symbol, type)."""
+    import close_only as co
+    return f"{o['action']} {co.fmt(float(o['quantity']))} {o['symbol']} {o['type']}"
+
+
+def _sleeve_lines(ctx, place, orders, bad, resting, now, skipped=False):
+    """({i: the sleeve sentence} for each checked order whose what-if was not malformed, whether the position is the
+    ledger's, why the ledger was not read or None). orders: [(i, cleaned order)], i its 1-based place in the list; bad: the
+    i whose what-if was refused as malformed (no sentence; neither an entry nor a leg); resting: the account's open orders
+    as this check read them, None if that read failed or (skipped) was not made. Reads the ledger only (no sync, no write,
+    no broker call). With the close_only switch off: the sentences of 1 Dec 2026 on the look's state, as before. If the
+    ledger cannot be read: those sentences for the orders without close_only, CO_NO_LEDGER for the others, no head line."""
+    import paper
+    ledger, why = False, None               # (not 'return ..., False, ...': check_orders_test reads every such return
+    if not co.V2:                           # as an uncounted check's) the rollback: today's result whole (the Researcher, 2 Dec)
+        return {i: _sleeve(o, ctx) for i, o in orders if i not in bad}, ledger, why
+    sleeve = ctx.get("sleeve")
+    co_on = any(o.get("close_only") for _, o in orders)
+    try:
+        if not sleeve:
+            raise ValueError("no sleeve in the check's context")
+        pos = {s: _num(p["quantity"]) for s, p in paper.book(sleeve)["positions"].items()}
+        if co_on:
+            refs, asked, rf = paper.close_only_refs(sleeve), paper.cancel_requested(sleeve), paper.ref_fills()
+    except Exception as e:                  # noqa: BLE001 - the look's state; no close_only sentence of 1 Dec
+        state, why = ctx.get("positions") or {}, f"{type(e).__name__}: {str(e)[:120]}"
+        return ({i: (CO_NO_LEDGER.format(holds=_parts(o, _num(state.get(o["symbol"], 0) or 0))[0]) if o.get("close_only")
+                     else _sleeve(o, ctx)) for i, o in orders if i not in bad}, ledger, why)
+    legs, ents = {}, {}                     # (symbol, action) -> close_only legs at the broker; -> entries there, named
+    if co_on and resting is not None:
+        for x in resting:
+            ref = x.get("ref")
+            if paper.sleeve_of(ref) != sleeve:
+                continue
+            pending = x.get("status") == "PendingCancel" or ref in asked
+            k = (x["symbol"], x["action"])
+            if ref in refs:                 # what it has left: its size less the ledger's fills (the read has no remaining)
+                legs.setdefault(k, []).append({"ref": ref, "rem": max(0.0, float(x["quantity"]) - rf.get(ref, 0.0)),
+                                               "groups": co.groups(x.get("order_type"), x.get("tif")),
+                                               "pending": pending, "key": ("", 0)})
+            else:
+                ents.setdefault(k, []).append(f"{ref} {paper._desc(x)}" + (" (CANCEL-PENDING)" if pending else ""))
+    rest = []                               # the whole list, past the 20th too, for "listed after it"
+    for j, raw in enumerate(place, 1):
+        o, err = trader.clean_order(raw)
+        if not err and o["symbol"] and o["type"] and not o.get("close_only"):
+            rest.append((j, o))
+    in_session = paper._session(now)
+    out, mine = {}, {}                      # mine: (symbol, action) -> legs of this list's earlier covered close_only orders
+    for i, o in orders:
+        if i in bad:
+            continue
+        holds, eff = _parts(o, pos.get(o["symbol"], 0))
+        if not (o.get("close_only") and co_on):
+            out[i] = f"Your sleeve holds {holds}; if it fills, it {eff}."
+            continue
+        if resting is None:
+            out[i] = (CO_SKIPPED if skipped else CO_UNREAD).format(holds=holds)
+            continue
+        s, a = o["symbol"], o["action"]
+        ea = "BUY" if a == "SELL" else "SELL"   # as PaperWorld._co_entries reads the other side
+        ok, _why, c, _g = co.fits(float(o["quantity"]), pos.get(s, 0), a, legs.get((s, a), []) + mine.get((s, a), []),
+                                  co.groups(o["type"], o["tif"], in_session=in_session))
+        if ok:
+            out[i] = CO_COVERS.format(holds=holds, effect=eff)
+            mine.setdefault((s, a), []).append({"ref": None, "rem": float(o["quantity"]), "groups": co.groups(o["type"], o["tif"]),
+                                                "pending": False, "key": ("~", i)})
+            continue
+        t = CO_NOT.format(holds=holds) + (CO_BESIDE if c > co.EPS else "")
+        named = ents.get((s, ea), []) + [f"order {j} of this list ({_named(e)})" for j, e in orders
+                                         if j < i and j not in bad and not e.get("close_only") and e["symbol"] == s
+                                         and e["action"] == ea]
+        if o["type"] in co.AUCTION_TYPES:
+            t += CO_AUCTION
+        elif named:
+            t += CO_HELD_FOR + " and ".join(named)
+        else:
+            later = [f"order {j} ({_named(e)})" for j, e in rest if j > i and e["symbol"] == s and e["action"] == ea]
+            t += CO_NONE + (f" ({' and '.join(later)} {'is' if len(later) == 1 else 'are'} listed after it)" if later else "")
+        out[i] = t + "."
+    ledger = True
+    return out, ledger, why
 
 
 def _account(o, held, resting):
@@ -400,7 +734,7 @@ def unwrap(args):
     return args
 
 
-def check(link, args, ctx, now=None, log=None):
+def check(link, args, ctx, now=None, log=None, quotes=None):
     """One check_orders call: (text, counted, raw). raw holds IBKR's replies for the look's trace. Never raises: a failure
     costs that check only. A lost connection is reconnected once and the check run again; if it fails again the check does
     not count, as a failed research connection does not."""
@@ -417,7 +751,7 @@ def check(link, args, ctx, now=None, log=None):
     for attempt in (0, 1):
         gen = link.gen
         try:
-            return _check(link, place, ctx, now, say)
+            return _check(link, place, ctx, now, say, retry=attempt > 0, quotes=quotes)
         except _Lost as lost:
             e = lost.e
             if attempt == 0 and _conn(e):
@@ -436,7 +770,7 @@ def check(link, args, ctx, now=None, log=None):
     return "error: the what-if connection failed; this check did not count.", False, None
 
 
-def _check(link, place, ctx, now, say=None):
+def _check(link, place, ctx, now, say=None, retry=False, quotes=None):
     gw = link.gw
     now = now or datetime.now(ET)
     t = f"{now:%H:%M:%S}"
@@ -480,6 +814,7 @@ def _check(link, place, ctx, now, say=None):
             out.append(f"Orders after the {MAX_ORDERS}th were not checked ({len(place)} given).")
         return "\n".join(out), True, raw
     held = resting = None
+    skipped = False                         # the reads were not made: an earlier read got no reply (Link.slow)
     try:
         held = {}
         for p in link.read("positions"):
@@ -490,6 +825,9 @@ def _check(link, place, ctx, now, say=None):
         if _conn(e):
             raise _Lost(e)
         held = resting = None
+        # skipped: the reads were not made. Not on the retry after a lost connection: the first attempt's broker work
+        # failed, and it may have read the open orders, so C3 ("failed") is the true one there (the third review, 2 Dec)
+        skipped = isinstance(e, _Skipped) and not retry
     syms = {o["symbol"] for _, o in orders}
     raw["positions"] = {s: q for s, q in (held or {}).items() if s in syms}
     raw["resting"] = [x for x in resting or [] if x["symbol"] in syms]
@@ -524,6 +862,30 @@ def _check(link, place, ctx, now, say=None):
     if sent and all(_dup(r) for r in sent):
         return DUP_TEXT, False, raw
     band = None
+    bad = {i for (i, _), r in zip(orders, results) if "_bad" in r}
+    try:                                    # a failure here costs the new sentences only
+        says, ledger, why = _sleeve_lines(ctx, place, orders, bad, resting, now, skipped)
+    except Exception as e:                  # noqa: BLE001 - a fault in the code above: the 1 Dec sentence on the look's
+        why = f"{type(e).__name__}: {str(e)[:120]}"   # state for an order without close_only; none for a close_only one
+        says, ledger = {i: _sleeve(o, ctx) for i, o in orders if i not in bad and not o.get("close_only")}, False
+    if why:                                 # countable: the log, and the result's raw for the record
+        raw["sleeve_lines"] = f"look's state ({why})"
+        (say or (lambda m: None))(f"check_orders: sleeve sentences on the look's state ({why})"[:300])
+    qrows, tried = {}, False                # the check's quote rows (QUOTE_WORDS): after the what-ifs, whose failures decide
+    if QUOTE_WORDS and quotes is not None:  # a reconnect; one bounded read of the names with no fresh row
+        tried = True
+        try:
+            need = [o["symbol"] for _, o in orders if whatif_args(o)["limit"] is None and whatif_args(o)["aux"] is None]
+            qrows = quotes.rows_for(need, now) if need else {}
+        except Exception as e:              # noqa: BLE001 - the look's prices, with the reason
+            qrows = {}
+            (say or (lambda m: None))(f"check_orders: quotes not read ({type(e).__name__}: {e})"[:300])
+        if quotes.off:
+            raw["quotes_off"] = quotes.off
+    qv = lambda o: _value(o, ctx, qrows.get(o["symbol"]), tried, now)
+    co_say = lambda i, o: (" " + says[i] if co.V2 and o.get("close_only") and says.get(i) else "")   # what-if error lines
+    sent_say = lambda i: (says[i] + " " if says.get(i) else "")
+    shown = []                              # whether a printed line carries a sleeve sentence: the head line goes with it
     for (i, o), r in zip(orders, results):
         if "_bad" in r:
             lines.append((i, f"{i}. not checked: {r['_bad']}"))
@@ -532,15 +894,21 @@ def _check(link, place, ctx, now, say=None):
         if w and BAND_KEY in w and band is None:
             band = w.split(". ")[0].rstrip(".") + "."
         if r.get("error") == "timeout" and not _figures(r):
-            lines.append((i, f"{i}. {_desc(o)}: {_value(o, ctx)}. IBKR did not answer within {WHATIF_TIMEOUT:g} s: no IBKR figures "
-                             "for this order, and it is not in the all-orders line."))
+            lines.append((i, f"{i}. {_desc(o)}: {qv(o)}. IBKR did not answer within {WHATIF_TIMEOUT:g} s: no IBKR figures "
+                             "for this order, and it is not in the all-orders line." + co_say(i, o)))
+            shown.append(bool(co_say(i, o)))
         elif _dup(r):
-            lines.append((i, f"{i}. {_desc(o)}: {DUP_ROW}."))
+            lines.append((i, f"{i}. {_desc(o)}: {DUP_ROW}." + co_say(i, o)))
+            shown.append(bool(co_say(i, o)))
         elif not _figures(r) and r.get("error_code") not in (None, 201):
-            lines.append((i, f"{i}. {_desc(o)}:{_error(r)}"))
+            t = f"{i}. {_desc(o)}:{_error(r)}"
+            lines.append((i, (t if not co_say(i, o) else t.rstrip().rstrip(".") + "." + co_say(i, o))))
+            shown.append(bool(co_say(i, o)))
         else:
-            lines.append((i, f"{i}. {_desc(o)}: {_value(o, ctx)}. {_sleeve(o, ctx)} {_account(o, held, resting)} {_ibkr(r)}"))
-    out = [head] + ([BAND_HEAD + band] if band else []) + [before] + [l for _, l in sorted(lines)]
+            lines.append((i, f"{i}. {_desc(o)}: {qv(o)}. {sent_say(i)}{_account(o, held, resting)} {_ibkr(r)}"))
+            shown.append(bool(sent_say(i)))
+    out = ([head] + ([HEAD_POSITION] if ledger and any(shown) else []) + ([BAND_HEAD + band] if band else []) + [before]
+           + [l for _, l in sorted(lines)])
     if len(place) > MAX_ORDERS:
         out.append(f"Orders after the {MAX_ORDERS}th were not checked ({len(place)} given).")
     out += _all_orders(acct, [r for r in results if "_bad" not in r])

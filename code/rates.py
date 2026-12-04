@@ -30,6 +30,12 @@ def fetch(today=None):
     today = today or datetime.now(ET).date()
     start = (today - timedelta(days=400)).isoformat()
     lo, up, bill = _obs("DFEDTARL", start), _obs("DFEDTARU", start), _obs("DGS3MO", start)
+    # The two bounds as of one date: FRED updates DFEDTARL and DFEDTARU a second apart (07:01:38 and 07:01:39 CT on 30 Nov),
+    # so a fetch between them on a change's effective day would pair the old lower bound with the new upper one (the
+    # review of 183d2dd5, wf_04fee801-4c4). Both end at their latest common date.
+    both = set(d for d, _ in lo) & set(d for d, _ in up)
+    last = max(both)
+    lo, up = [x for x in lo if x[0] <= last], [x for x in up if x[0] <= last]
     change = next(({"date": up[i][0], "bps": round(100 * (up[i][1] - up[i - 1][1]))}
                    for i in range(len(up) - 1, 0, -1) if up[i][1] != up[i - 1][1]), None)
     out = {"fetched_et": datetime.now(ET).isoformat(timespec="seconds"), "source": "FRED DFEDTARL, DFEDTARU, DGS3MO",
@@ -42,6 +48,25 @@ def fetch(today=None):
 def _day(iso):
     d = date.fromisoformat(iso)
     return f"{d:%a} {d.day} {d:%b}" + (f" {d.year}" if d.year != datetime.now(ET).year else "")
+
+
+def next_words(e, now, prev=None, decided_said=False):
+    """The next decision's clause (the Trading Model Researcher's words, Mon 30 Nov 2026): whether there is a decision
+    today, then the next one's distance in calendar days, date and time. Through 81026bf1 it read "next FOMC decision Wed 9
+    Dec, 14:00 ET", and in 59 of 1,106 recorded looks of 23-30 Nov (both of two readers agreeing) a gpt-oss sleeve took that
+    decision for today (35) or tomorrow (24). e: the next decision's calendar row (after `now`); prev: the latest one at or
+    before `now`. After a decision made today (FOMC day from its 14:00) "no scheduled FOMC decision today" would be false,
+    so that look says the next one only, after the line's "the FOMC decided on ..." clause (decided_said), or after its own.
+    "scheduled" (the Researcher, 30 Nov evening): the calendar holds the scheduled meetings only, and an intermeeting
+    decision (as on Tue 3 Mar 2020) would make "no FOMC decision today" false."""
+    n = (date.fromisoformat(e["date"]) - now.date()).days
+    if n <= 0:
+        return f"FOMC decision today, {_day(e['date'])}, at {e['time_et']} ET"
+    nxt = (f"the next is tomorrow, {_day(e['date'])}, at {e['time_et']} ET" if n == 1
+           else f"the next is in {n} days, on {_day(e['date'])} at {e['time_et']} ET")
+    if prev is not None and date.fromisoformat(prev["date"]) == now.date():
+        return nxt if decided_said else f"the FOMC decided today, {_day(prev['date'])}, at {prev['time_et']} ET; {nxt}"
+    return f"no scheduled FOMC decision today; {nxt}"
 
 
 def line(now=None):
@@ -57,6 +82,7 @@ def line(now=None):
     except (OSError, ValueError, KeyError):
         fomc = []
     parts = []
+    named = None                    # the decision the target's own annotation names as its last change, if any
     if fresh(r["target_as_of"]):
         lo, up = r["target"]
         t = f"fed funds target {lo:.2f}-{up:.2f}%"
@@ -66,19 +92,45 @@ def line(now=None):
             dec = [e for e in fomc if 0 <= (eff - date.fromisoformat(e["date"])).days <= 3]
             t += (f" ({'raised' if c['bps'] > 0 else 'cut'} {abs(c['bps'])} bp at the FOMC decision of {_day(dec[-1]['date'])})"
                   if dec else f" (changed {c['bps']:+d} bp, effective {_day(c['date'])})")
+            named = dec[-1]["date"] if dec else None
         parts.append(t)
     if fresh(r["bill3m_as_of"]):    # DGS3MO: read in the probe as a fund's own yield; the label says what it is
         parts.append(f"3-month Treasury yield {r['bill3m']:.2f}% (constant maturity, {_day(r['bill3m_as_of'])})")
     ahead = [e for e in fomc if datetime.fromisoformat(e["datetime_et"]) > now][:2]
     past = [e for e in fomc if datetime.fromisoformat(e["datetime_et"]) <= now]
-    if parts and past and datetime.fromisoformat(past[-1]["datetime_et"]) > datetime.fromisoformat(r["fetched_et"]):
-        # a decision since the fetch (FOMC day after 14:00, until the next refresh): the figures above predate it
-        parts.append(f"the FOMC decided on {_day(past[-1]['date'])} at {past[-1]['time_et']} ET, after these figures "
-                     "(see tape)")
+    decided_said = False
+    after_fetch = old_target = late_bill = False
+    if parts and past:
+        # "after these figures" says every figure above predates the latest decision. It does when the decision came after
+        # the fetch (FOMC day after 14:00, until the next refresh). It does too when the target shown is as of the
+        # decision's day or before and no 3-month yield is shown dated the decision's day or later: FRED dates a range by
+        # when it took effect, the day after the decision, so the morning after a change the fetch can still hold the old
+        # range (the review of 30 Nov evening; the Researcher's ruling: the existing clause's words, flagged by
+        # target_as_of). DGS3MO is read near 15:30 ET, so a yield dated the decision's day is after a 14:00 decision, and
+        # that clause would be false for it (the second review, wf_814dd7b6-200). With such a yield the clause names the
+        # target only (the Researcher's variant, Mon 30 Nov 20:58 ET), so the line never states a target that predates a
+        # scheduled decision with no flag. An intermeeting decision is not in the calendar and gets no clause.
+        # A target whose own annotation names the latest decision as its change already holds it, and gets no clause.
+        # That happens only if FRED dates a change on the decision's own day, as it did for 16 Dec 2015 and 14 Dec 2016;
+        # every change since Mar 2017 is dated the day after (the review of 183d2dd5, wf_04fee801-4c4).
+        after_fetch = datetime.fromisoformat(past[-1]["datetime_et"]) > datetime.fromisoformat(r["fetched_et"])
+        try:                        # a calendar row's date (the second review's minor: 261bf6f7 did not read it here)
+            dec = date.fromisoformat(past[-1]["date"])
+        except (KeyError, TypeError, ValueError):
+            dec = None
+        if dec is not None:
+            old_target = (fresh(r["target_as_of"]) and dec >= date.fromisoformat(r["target_as_of"])
+                          and named != past[-1]["date"])
+            late_bill = fresh(r["bill3m_as_of"]) and date.fromisoformat(r["bill3m_as_of"]) >= dec
+    if after_fetch or old_target:
+        said = "the fed funds target shown here" if old_target and late_bill else "these figures"
+        parts.append(f"the FOMC decided on {_day(past[-1]['date'])} at {past[-1]['time_et']} ET, after {said} (see tape)")
+        decided_said = True
     if ahead:                       # with the market's pricing (Kalshi, from the calendar): in the probe Opus read the
         last = datetime.fromisoformat(past[-1]["datetime_et"]) if past else None   # 3-month yield's premium as
         odds = [_odds(e, now, last) for e in ahead]                                # a hike priced for the next decision
-        t = f"next FOMC decision {_day(ahead[0]['date'])}, {ahead[0]['time_et']} ET" + (f" (Kalshi: {odds[0][0]})" if odds[0][0] else "")
+        t = next_words(ahead[0], now, past[-1] if past else None, decided_said) + (
+            f" (Kalshi: {odds[0][0]})" if odds[0][0] else "")
         if len(ahead) > 1:
             t += f", then {_day(ahead[1]['date'])}" + (f" (Kalshi: {odds[1][0]})" if odds[1][0] else "")
         asof = next((a for _, a in odds if a), None)

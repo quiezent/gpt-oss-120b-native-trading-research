@@ -113,7 +113,7 @@ class FakeWorld:
         return []
 
 
-def fake_finish(now, name, meta, text, st, call, trace, notes, rows, dry_run, cost=None, secs=None, words=None):
+def fake_finish(now, name, meta, text, st, call, trace, notes, rows, dry_run, cost=None, secs=None, words=None, **k):
     with rec_busy.inside():
         d = json.loads(ledger_file.read_text(encoding="utf-8"))   # read, wait, rewrite: loses updates if two overlap
         time.sleep(0.01)
