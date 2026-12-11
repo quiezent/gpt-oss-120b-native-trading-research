@@ -369,10 +369,14 @@ def close_only_working(gw, sleeve, open_rows=None):
 
 
 def close_only_recent(days=10):
-    """Sleeves that placed a close_only order in the last `days` days (GTC orders may still be working): the loop's
-    between-looks guard connects only when there are some."""
+    """Sleeves with a close_only order that may still be working: one placed since its own book's start (sleeves.json
+    "start"; a restart cancels its orders, so none older can work) or in the last `days` days: the loop's between-looks
+    guard connects only when there are some. The Trading Model Researcher, 5 Dec 2026: December's books run from 30 Nov
+    to 24 Dec with no restart, so a GTC close_only stop placed more than 10 days ago would have left the guard."""
     since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
-    return sorted({r["sleeve"] for r in read(ORDERS) if r.get("close_only") and r.get("sleeve") and str(r.get("time", "")) >= since})
+    starts = {n: str(m.get("start") or "") for n, m in sleeves().items() if isinstance(m, dict)}
+    return sorted({r["sleeve"] for r in read(ORDERS) if r.get("close_only") and r.get("sleeve")
+                   and str(r.get("time", "")) >= min(since, starts.get(r["sleeve"]) or since)})
 
 
 def close_only_excess(gw, sleeve, log=None, fail_log=None):
@@ -508,7 +512,8 @@ def _desc(row_or_order):
 def release(gw, sleeve, row, quantity):
     """Send a held exit to IBKR under its own ref at `quantity` shares (DESIGN B). A release row is written before the
     call, so a ref reaches IBKR at most once even if this process stops in between; a second row carries the result.
-    Returns (accepted, message)."""
+    Returns (accepted, message): accepted is False for a refusal IBKR answered (status None, Cancelled, Inactive,
+    ApiCancelled), None when gw.place raised (message: the error), else True."""
     ref = row["ref"]
     append(ORDERS, {"time": now_iso(), "sleeve": sleeve, "release": ref, "quantity": quantity})
     out = {"time": now_iso(), "sleeve": sleeve, "release": ref, "quantity": quantity}
@@ -520,7 +525,7 @@ def release(gw, sleeve, row, quantity):
         out["error"] = f"{type(e).__name__}: {e}"
     append(ORDERS, out)
     if out.get("error"):
-        return False, out["error"]
+        return None, out["error"]
     status = (out["result"] or {}).get("status")
     msg = "; ".join((out["result"] or {}).get("messages") or [])
     if status is None or status in ("Cancelled", "Inactive", "ApiCancelled"):
@@ -582,6 +587,49 @@ def resize(gw, sleeve, ref, total, order_id=None):
     return (True, "") if done is True else (None, str(msgs[-1]) if msgs else "not confirmed")
 
 
+# The check's own cancel, said by what cancel() returned (the Trading Model Researcher's words, Mon 7 Dec 2026). Before,
+# every cancel without an error said "it is working until the broker confirms it", but Gateway.cancel waits for a
+# finished status, so all 77 of the check's cancels from 30 Nov to 7 Dec came back Cancelled (202) and the clause was
+# false each time (the 09:00 read of 7 Dec, wf_9d7af45d-447). A held row (paper.cancel's "held" branch) cannot reach
+# send_cancel: its legs are the broker's rows and released exits, and release() writes its row before it sends, so
+# held_waiting no longer lists them.
+CANCEL_DONE = "; the broker reported it cancelled"                                   # (a) Cancelled or ApiCancelled
+CANCEL_ENDED = "; the broker reported it {status}, not cancelled"                    # (b) Filled or Inactive (IBKR's word)
+CANCEL_OPEN = "; the broker had not confirmed the cancel when the check stopped waiting"   # (c) any other status: a timeout
+                                    # (the Gateway's own note, which names a code call, is not printed) or an error with no
+                                    # final status
+# (d) cancel() returned an error (Gateway.cancel's not_open, ambiguous, 504, a failed request): the Researcher's words of
+# Mon 7 Dec 2026, built Tue 8 Dec. Before, the note said "so a cancel was sent for ... (cancel failed: ...)", though such an
+# error is raised before anything is sent (read 3 times by the models on 24 Nov). The note now says the check tried to cancel
+# and the cancel failed, with the error; never "nothing reached the broker" (an error alone does not show that). The why
+# and the outcome are chosen together (cancel_note): what follows "so" depends on what cancel() returned.
+CANCEL_SENT = "{why}, so a cancel was sent for {what}"                               # (a)-(c): then cancel_said's clause
+CANCEL_TRIED = "{why}, so the check tried to cancel {what}; the cancel failed ({error})"   # (d)
+
+
+def cancel_note(why, what, c):
+    """The check's note for its own cancel of `what` ("{ref} {desc}", or "it" when the why already names the order), from
+    paper.cancel's row c: (d) when cancel() returned an error, else 'a cancel was sent for ...' and (a)-(c)."""
+    if c.get("error"):
+        return CANCEL_TRIED.format(why=why, what=what, error=c["error"])
+    return CANCEL_SENT.format(why=why, what=what) + cancel_said(c)
+
+
+def cancel_said(c):
+    """The clause after 'a cancel was sent for ...', from paper.cancel's row c when it has no error ((a)-(c); an error is
+    (d), said whole by cancel_note)."""
+    status = (c.get("result") or {}).get("status")
+    if status in ("Cancelled", "ApiCancelled"):
+        return CANCEL_DONE
+    if status in ("Filled", "Inactive"):
+        return CANCEL_ENDED.format(status=status)
+    if any(str(m).startswith("202:") for m in (c.get("result") or {}).get("messages") or []):   # "202:", not "202": the
+                                    # Gateway also appends IBKR's rejectReason and warningText raw (the Researcher, 7 Dec)
+        return CANCEL_DONE          # IBKR's "202: Order Canceled" came, its final status did not (a link drop or the wait's
+                                    # end just after it; the review of 7 Dec, wf_149d16e3-3e0): it reported it cancelled
+    return CANCEL_OPEN
+
+
 def close_only_check(gw, sleeve, log=None, fail_log=None, rows=None, synced=False, now=None, place_ok=True):
     """The close_only check (DESIGN C). With close_only.V2 off: close_only_excess, the rule of 17-19 Nov (and any held
     exit left from a time it was on is cancelled in the ledger, with a note). With it on, at each look, after the look,
@@ -618,7 +666,12 @@ def close_only_check(gw, sleeve, log=None, fail_log=None, rows=None, synced=Fals
         pos = {s: p["quantity"] for s, p in book(sleeve)["positions"].items()}
         rf = ref_fills()
         asked = cancel_requested(sleeve)
+        fixed = now is not None
         now = (now or _now()).astimezone(ET)
+
+        def by_price():         # 5 Dec: outside the session what the check sends is counted by price, read at each release
+            at = now if fixed else _now().astimezone(ET)   # and growth (the review of 5 Dec: once a check, a send seconds
+            return co.PRICE and not _session(at)           # after 09:30 or the close took the other rule)
 
         def say(line):
             said.append(line)
@@ -647,14 +700,15 @@ def close_only_check(gw, sleeve, log=None, fail_log=None, rows=None, synced=Fals
                 return "; your other close_only orders there that could fill with it already cover the rest of your position"
             return ""
 
-        def send_cancel(l, why):
-            """The check's own cancel of a leg, once (a failed one is not sent again every minute, as on 17-19 Nov)."""
+        def send_cancel(l, why, what):
+            """The check's own cancel of a leg, once (a failed one is not sent again every minute, as on 17-19 Nov). why:
+            the reason, up to ", so"; what: the order as the note names it ("{ref} {desc}", or "it" when why names it)."""
             if l["ref"] in st["tried"]:
                 return
             st["tried"].add(l["ref"])
             c = cancel(gw, sleeve, l["ref"], by="close_only")
             done.append(("cancel", l["ref"]))
-            say(why + (f" (cancel failed: {c['error']})" if c.get("error") else "; it is working until the broker confirms it"))
+            say(cancel_note(why, what, c))
 
         for r in [r for r in linked if r not in open_refs]:     # filled or cancelled at the broker: never sent again
             if _unacked(st, r, now):    # a release IBKR has not acknowledged may not be listed yet (the review of 25 Nov:
@@ -677,18 +731,20 @@ def close_only_check(gw, sleeve, log=None, fail_log=None, rows=None, synced=Fals
                                 # a stop that had filled came back "not an open order"): not a leg, nothing to change
                 legs.append({"ref": o["ref"], "action": o["action"], "total": total, "f": f,
                              "rem": max(0.0, max(total, up) - f),
-                             "groups": co.groups(o.get("order_type"), o.get("tif")), "key": st["key"].get(o["ref"], ("", -1)),
+                             "groups": co.groups(o.get("order_type"), o.get("tif")), "span": co.leg_span(o),
+                             "key": st["key"].get(o["ref"], ("", -1)),
                              "pending": o.get("status") == "PendingCancel" or o["ref"] in asked, "row": o})
             # (1) the wrong side, or no position: cancelled (as on 17-19 Nov)
             for l in [l for l in legs if l["action"] != closing]:
                 legs.remove(l)
                 if not l["pending"]:
-                    send_cancel(l, f"your position in {sym} was {hs} at the check, so a cancel was sent for {l['ref']} {_desc(l['row'])}")
+                    send_cancel(l, f"your position in {sym} was {hs} at the check", f"{l['ref']} {_desc(l['row'])}")
             # (2) linked exits at the broker (the older ones) grow with their entries' fills; unlinked when they end
             for l in [l for l in legs if l["ref"] in linked]:
                 row = linked[l["ref"]]
                 fe, p = fe_of(row), p_of(row)
-                t = int(co.held_total(float(row["quantity"]), fe, l["f"], h, row["action"], legs, l["groups"],
+                kl = l["span"] if by_price() else l["groups"]   # a linked exit grown outside the session: by price
+                t = int(co.held_total(float(row["quantity"]), fe, l["f"], h, row["action"], legs, kl,
                                       ref=l["ref"], p=p) + co.EPS)
                 if place_ok and t > l["total"] + co.EPS and not l["pending"] and not _tried_modify(st, l["ref"], t):
                     ok, msg = resize(gw, sleeve, l["ref"], t, order_id=l["row"].get("order_id"))
@@ -696,7 +752,7 @@ def close_only_check(gw, sleeve, log=None, fail_log=None, rows=None, synced=Fals
                     if ok is True:
                         say(f"your position in {sym} was {hs} at the check, so {l['ref']} {_desc(row)} went from "
                             f"{co.fmt(l['total'])} to {t} at the broker"
-                            + room_note(t, float(row["quantity"]), fe, p, h, legs, l["groups"], ref=l["ref"]))
+                            + room_note(t, float(row["quantity"]), fe, p, h, legs, kl, ref=l["ref"]))
                         l["total"], l["rem"] = float(t), max(0.0, t - l["f"])
                     elif ok is False:
                         say(f"{l['ref']} {_desc(row)} could not be raised to {t}: {msg}; it stands at {co.fmt(l['total'])}")
@@ -719,6 +775,8 @@ def close_only_check(gw, sleeve, log=None, fail_log=None, rows=None, synced=Fals
             # (3) held exits: expiry, release, entries ended
             for ref, row in sorted(((r, w) for r, w in waiting.items() if w["symbol"] == sym), key=lambda x: st["key"].get(x[0])):
                 grp = co.groups(row.get("order_type"), row.get("tif"))
+                if by_price():                  # a held exit released outside the session: by its own prices (the
+                    grp = co.leg_span(row)      # review of 5 Dec: by type, a limit went out beside a full stop)
                 if _expired(row, now):
                     append(ORDERS, {"time": now_iso(), "sleeve": sleeve, "cancel": ref, "held": True,
                                     "result": {"status": "Cancelled", "messages": ["held DAY order at the close"]}})
@@ -731,14 +789,17 @@ def close_only_check(gw, sleeve, log=None, fail_log=None, rows=None, synced=Fals
                 if t >= 1 and place_ok:
                     ok, msg = release(gw, sleeve, row, t)
                     done.append(("release", ref, t))
-                    if not ok:
-                        say(f"your held {ref} {_desc(row)} was sent to the broker at {t} and refused: {msg}; it will not be "
-                            "sent again")
+                    if not ok:                  # the send raised: the Trading Model Researcher's words of 8 Dec (an
+                        say(f"the check tried to send your held {ref} {_desc(row)} to the broker at {t}; the send failed "
+                            f"({msg}); it will not be sent again" if ok is None else    # error alone does not show
+                            f"your held {ref} {_desc(row)} was sent to the broker at {t} and refused: {msg}; it will not be "
+                            "sent again")               # that nothing was sent); a refusal IBKR answered, as before
                         if not still(row):  # its entries have ended: never grown later, even if IBKR does have it
                             append(ORDERS, {"time": now_iso(), "sleeve": sleeve, "unlink": ref, "why": "entries ended"})
                         continue
                     legs.append({"ref": ref, "action": row["action"], "total": float(t), "f": 0.0, "rem": float(t),
-                                 "groups": grp, "key": st["key"].get(ref, ("", -1)), "pending": False, "row": row})
+                                 "groups": co.groups(row.get("order_type"), row.get("tif")), "span": co.leg_span(row),
+                                 "key": st["key"].get(ref, ("", -1)), "pending": False, "row": row})
                     say(f"your position in {sym} was {hs} at the check, so your held {ref} {_desc(row)} went to the broker at {t}"
                         + (f" ({msg})" if msg else "") + note)
                     if still(row):      # an entry still works (the gate's rule): it grows with it; else unlinked now
@@ -775,22 +836,22 @@ def close_only_check(gw, sleeve, log=None, fail_log=None, rows=None, synced=Fals
                 l = next(x for x in legs if x["ref"] == ref)
                 if new_rem <= co.EPS:
                     send_cancel(l, f"your position in {sym} was {hs} at the check and your other close_only orders there that "
-                                   f"could fill with it already cover it, so a cancel was sent for {ref} {_desc(l['row'])}")
+                                   f"could fill with it already cover it", f"{ref} {_desc(l['row'])}")
                     continue
                 total = int(l["f"] + new_rem + co.EPS)
                 if total <= l["f"] + co.EPS:            # nothing left above the filled shares: cancel, never a modify
                     send_cancel(l, f"your position in {sym} was {hs} at the check and your other close_only orders there that "
-                                   f"could fill with it already cover it, so a cancel was sent for {ref} {_desc(l['row'])}")
+                                   f"could fill with it already cover it", f"{ref} {_desc(l['row'])}")
                     continue
                 if _tried_modify(st, ref, total):       # sent before and still not in force: cancelled, never re-sent
                     send_cancel(l, f"your position in {sym} was {hs} at the check; the broker did not confirm {ref} {_desc(l['row'])} "
-                                   f"reduced to {co.fmt(new_rem)}, so a cancel was sent for it")
+                                   f"reduced to {co.fmt(new_rem)}", "it")
                     continue
                 ok, msg = resize(gw, sleeve, ref, total, order_id=l["row"].get("order_id"))
                 done.append(("reduce", ref, total, ok))
                 left = co.fmt(new_rem)
                 if ok == "cancel":                      # the broker counts more filled than the ledger: the rest goes
-                    send_cancel(l, f"your position in {sym} was {hs} at the check, so a cancel was sent for {ref} {_desc(l['row'])}")
+                    send_cancel(l, f"your position in {sym} was {hs} at the check", f"{ref} {_desc(l['row'])}")
                     continue
                 if ok in ("gone", "unsent"):            # nothing reached the broker: the next check sees the order as it is
                     continue
@@ -799,7 +860,7 @@ def close_only_check(gw, sleeve, log=None, fail_log=None, rows=None, synced=Fals
                         + (f" (total {total}, {co.fmt(l['f'])} filled)" if l["f"] else ""))
                 elif ok is False:
                     send_cancel(l, f"your position in {sym} was {hs} at the check; {ref} {_desc(l['row'])} could not be reduced to "
-                                   f"{left} ({msg}), so a cancel was sent for it")
+                                   f"{left} ({msg})", "it")
                 else:
                     say(f"your position in {sym} was {hs} at the check; the broker has not confirmed {ref} {_desc(l['row'])} reduced "
                         f"to {left} yet")
@@ -912,8 +973,94 @@ def cancel_requested(sleeve):
 LOOKS = RUNS / "looks.json"   # {sleeve: {"reported_exec": [...], "reported_orders": [...]}}
 
 
+ENDED_EVENT = ("Cancelled", "ApiCancelled", "Inactive")   # the statuses a look reports as "ended"
+
+
+def ended_line(o):
+    """The look's line for an order IBKR ended (one of ENDED_EVENT): "{ref} {action} {quantity} {symbol} {type} ended
+    {status}: {why}", why being IBKR's completed status, else its messages, else the status."""
+    why = o.get("completed_status") or "; ".join(o.get("messages", []) or []) or o.get("status")
+    return f"{o['ref']} {o['action']} {o['quantity']:g} {o['symbol']} {o['order_type']} ended {o.get('status')}: {why}"
+
+
+# The late pass (Tue 8 Dec 2026; the Trading Model Researcher's choice (a): every ending, IBKR's text as it comes, no new
+# words). IBKR clears a day's completed orders at 00:00 ET (the TWS Gateway Owner), and a look reads gw.orders() only when
+# it runs, so an order that ended after a sleeve's last look of the day was never told (212 of 231 DAY orders open at a last
+# look from 30 Nov to 7 Dec; cand2-ml's NVDA stop, perm 340377056, over 4-7 Dec). And an order that ends between 00:00 ET and
+# the Gateway's 05:00 restart comes back after it as client 0, order 0 (the Owner's result 2, 8 Dec), so no client's
+# orders() lists it. live.py runs late_pass at 23:50 ET ("evening": fills synced, then client 10's ended orders) and at
+# 08:40 ET ("morning": gw.unbound_orders("tt-"), tws a1a4c97). Each ending not yet told is stashed here with its line, and
+# the sleeve's next state build tells it (events_since_last_look), deduped by perm_id with looks.json's reported_orders.
+LATE = RUNS / "late_endings.json"     # {sleeve: [{perm_id, ref, line, status, completed_status, completed_time, read_at, pass, client}]}
+LATE_LOG = RUNS / "late_pass.jsonl"   # one row a pass: what was read and stashed
+
+
+def late_pass(gw, kind, now=None):
+    """Stash the ended orders of each sleeve that no look has told (see LATE). kind "evening": sync client 10's fills (so
+    they reach the next look from the ledger), then read gw.orders(); "morning": read gw.unbound_orders("tt-") (orders that
+    ended between 00:00 ET and the 05:00 restart). Kept: a ref this desk placed in the current ledger (orders.jsonl; after a
+    weekly reset the old week's refs are archived, so reset_week's own cancels are never told to a restarted sleeve, the
+    review of 8 Dec), whose placement was not refused when sent (act's note told that one; the review of 8 Dec), with a
+    status a look reports (ENDED_EVENT), a sleeve in sleeves.json and a perm_id, not already reported or stashed. Returns
+    the pass's log row, also appended to LATE_LOG."""
+    if kind not in ("evening", "morning"):
+        raise ValueError(f"late_pass kind {kind!r}")
+    t = (now or _now()).astimezone(timezone.utc).isoformat(timespec="seconds")
+    n_fills = None
+    if kind == "evening":
+        n_fills = sync_fills(gw)
+        rows, client = gw.orders(), 10
+    else:
+        rows, client = gw.unbound_orders("tt-"), 0
+    ours, refused = set(), set()
+    for r in read(ORDERS):
+        if r.get("ref") and "action" in r:
+            ours.add(r["ref"])
+            res = r.get("result") if isinstance(r.get("result"), dict) else {}
+            if not r.get("held") and (r.get("error") or res.get("status") in ENDED_EVENT):
+                refused.add(r["ref"])
+    names = set(sleeves())
+    looks = _read_json(LOOKS, {})
+    stash = _read_json(LATE, {})
+    added, told, stashed, no_perm, other, not_ours, at_send = {}, 0, 0, 0, 0, 0, 0
+    for o in rows:
+        if o.get("ref") not in ours:
+            not_ours += 1
+            continue
+        if o["ref"] in refused:
+            at_send += 1
+            continue
+        sl = sleeve_of(o.get("ref"))
+        if sl not in names or o.get("status") not in ENDED_EVENT:
+            other += sl not in names
+            continue
+        if not o.get("perm_id"):
+            no_perm += 1                   # nothing to dedupe it by: the look's own read still sees it if it is listed
+            continue
+        key = str(o["perm_id"])
+        if key in set(map(str, (looks.get(sl) or {}).get("reported_orders", []))):
+            told += 1
+            continue
+        if any(str(e.get("perm_id")) == key for e in stash.get(sl, [])):
+            stashed += 1
+            continue
+        stash.setdefault(sl, []).append({"perm_id": key, "ref": o["ref"], "line": ended_line(o), "status": o.get("status"),
+                                         "completed_status": o.get("completed_status"),
+                                         "completed_time": o.get("completed_time"), "read_at": t, "pass": kind,
+                                         "client": client})
+        added[sl] = added.get(sl, 0) + 1
+    if added:
+        _write_json(LATE, stash)
+    row = {"time": t, "pass": kind, "fills_booked": n_fills, "rows": len(rows), "stashed": added,
+           "already_told": told, "already_stashed": stashed, "no_perm_id": no_perm, "not_a_sleeve": other,
+           "not_in_ledger": not_ours, "refused_when_sent": at_send}
+    append(LATE_LOG, row)
+    return row
+
+
 def events_since_last_look(gw, sleeve, commit=True):
-    """Fills, and orders IBKR cancelled, rejected or expired, not yet reported to this sleeve's model."""
+    """Fills, and orders IBKR cancelled, rejected or expired, not yet reported to this sleeve's model: those the late
+    pass stashed (LATE) first, then those gw.orders() lists now, each once by perm_id."""
     state = _read_json(LOOKS, {})
     st = state.setdefault(sleeve, {"reported_exec": [], "reported_orders": []})
     seen_e, seen_o = set(st["reported_exec"]), set(map(str, st["reported_orders"]))
@@ -924,17 +1071,31 @@ def events_since_last_look(gw, sleeve, commit=True):
             out.append(f"filled {'BUY' if f['side'] == 'BOT' else 'SELL'} {f['shares']:g} {f['symbol']} @ {f['price']:.2f}"
                        + (f" (commission ${com:.2f})" if com is not None else "") + f" [{f['ref']}]")
             st["reported_exec"].append(f["exec_id"])
+    stash = _read_json(LATE, {})
+    late = stash.get(sleeve) or []
+    for e in late:
+        key = str(e.get("perm_id"))
+        if key in seen_o:
+            continue
+        out.append(e["line"])
+        st["reported_orders"].append(key)
+        seen_o.add(key)
     for o in gw.orders():
-        if sleeve_of(o.get("ref")) != sleeve or o.get("status") not in ("Cancelled", "ApiCancelled", "Inactive"):
+        if sleeve_of(o.get("ref")) != sleeve or o.get("status") not in ENDED_EVENT:
             continue
         key = str(o.get("perm_id"))
         if key in seen_o:
             continue
-        why = o.get("completed_status") or "; ".join(o.get("messages", []) or []) or o.get("status")
-        out.append(f"{o['ref']} {o['action']} {o['quantity']:g} {o['symbol']} {o['order_type']} ended {o.get('status')}: {why}")
+        out.append(ended_line(o))
         st["reported_orders"].append(key)
     if commit:
         _write_json(LOOKS, state)
+        if late:                            # told now (or before): the sleeve's stash is emptied after looks.json has them
+            stash.pop(sleeve, None)
+            try:
+                _write_json(LATE, stash)
+            except OSError:                 # looks.json already has these perm_ids, so a stash left in place is skipped and
+                pass                        # emptied at the next build; raising here would lose this look's events (review)
     return out
 
 

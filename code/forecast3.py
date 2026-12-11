@@ -521,7 +521,8 @@ def run(gw, args, sleeve_value=None, look=None):
     add = [] if short else [("gap1 ±(10-90): the expected size of the gap from today's close to the next open, up or down, % (median, "
             "with the 10-90% range of its size; it does not change during the day). It includes the night's events "
             "below. range1 leaves the gap out; absr1 includes it. Names outside the validated universe get no earnings "
-            "check, so their gap1 is not raised for an earnings release.")]
+            "check beyond the Alpha Vantage calendar: their gap1 is raised for an earnings release only when the calendar "
+            "gives its date and time of day.")]          # ML5.2 (forecast._calendar_clause): was "check, so their gap1 is not raised for an earnings release."
     if night[0] and (events or mac):
         add.append(f"gap1 events tonight (after the {night[0]} close, before the {night[1]} open): "
                    + "; ".join(events + ([f"{', '.join(mac)} before the open (every name)"] if mac else [])))

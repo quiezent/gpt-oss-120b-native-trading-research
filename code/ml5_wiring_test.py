@@ -77,8 +77,8 @@ check("fixture: the book is JSON (the record and the Claude path's file)", json.
 ARGS = {"symbols": ["AAPL", "MSFT"]}
 
 # ---------------------------------------------------------------- 1. the registry and the system text
-check("1. ML5 is forecast5, at its VERSION ML5.0", ml_tools.module("ML5") is forecast5
-      and ml_tools.version_of({"ml": True, "ml_tool": "ML5"}) == "ML5.0")
+check("1. ML5 is forecast5, at its VERSION ML5.3", ml_tools.module("ML5") is forecast5
+      and ml_tools.version_of({"ml": True, "ml_tool": "ML5"}) == "ML5.3")
 check("1. an ML5 sleeve is no longer 'unknown' (it gets a look)",
       ml_tools.unknown({"a": {"ml": True, "ml_tool": "ML5"}, "b": {"ml": True, "ml_tool": "ML9"}}) == ["b"])
 s4 = trader.live_system(30000, D, ml=True, ml_tool="ML4")
@@ -361,7 +361,7 @@ try:
     live.record_look(now, "base-30k-ml", dict(M5, effort="high"), "STATE", st, None, [], [], [], True)
     rec = json.loads((TMP / "live" / "2026-11-30" / "base-30k-ml-1000.json").read_text(encoding="utf-8"))
     check("7. the look record's state has the book, so a line can be rebuilt", rec["state"]["book"] == BOOK
-          and forecast5.book_parts(rec["state"]["book"])["hist"] == MARK and rec["ml_tool"] == "ML5.0")
+          and forecast5.book_parts(rec["state"]["book"])["hist"] == MARK and rec["ml_tool"] == "ML5.3")
 finally:
     live.LIVE = real_live_dir
 
@@ -393,13 +393,13 @@ try:
     LOGGED.clear()
     failed = live.compute_versions()
     check("9. ML4 and ML5 in use: the shared compute runs once, and the log says ML5 has ML4's file",
-          calls == ["ML2", "ML4/5"] and failed == [] and any("ML5.0" in x and "computed above" in x for x in LOGGED), (calls, LOGGED))
+          calls == ["ML2", "ML4/5"] and failed == [] and any("ML5.3" in x and "computed above" in x for x in LOGGED), (calls, LOGGED))
     calls.clear()
     paper.sleeves = lambda: {"b": {"ml": True, "ml_tool": "ML5"}}
     LOGGED.clear()
     live.compute_versions()
-    check("9. ML5 alone: ML2, then ML5's own compute, logged as ML5.0", calls == ["ML2", "ML4/5"]
-          and any("forecasts for the ML arm (ML5.0): as of 20261127, 2 symbols" in x for x in LOGGED), LOGGED)
+    check("9. ML5 alone: ML2, then ML5's own compute, logged as ML5.3", calls == ["ML2", "ML4/5"]
+          and any("forecasts for the ML arm (ML5.3): as of 20261127, 2 symbols" in x for x in LOGGED), LOGGED)
 finally:
     f2.compute, forecast4.compute, forecast5.compute, paper.sleeves = real
 

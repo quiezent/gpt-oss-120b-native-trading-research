@@ -165,6 +165,6 @@ if __name__ == "__main__":
     ap.add_argument("cmd", choices=["list", "fetch"])
     ap.add_argument("--client", default="trader-research")
     ap.add_argument("--max", type=int)
-    ap.add_argument("--until", help="ET HH:MM: start no name after it (the P1 stops before the 17:00 UTC+8 cutover)")
+    ap.add_argument("--until", help="ET HH:MM: start no name after it (the P1 stops before the 17:00 MYT cutover)")
     a = ap.parse_args()
     build_list() if a.cmd == "list" else fetch(a.client, a.max, a.until)

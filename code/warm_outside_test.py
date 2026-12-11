@@ -668,8 +668,11 @@ def main():
     live.LOOKING, live.LOOP = tmp / "LOOKING", tmp / "LOOP.json"     # loop() writes these (16 Nov 2026): never the real ones
     live.macro_intraday = lambda st: None
     live.warm_poll = lambda: polls.append(1)
-    live.time = types.SimpleNamespace(sleep=lambda s: live.STOP.touch(), time=time.time)
-    live.loop()
+    live.time = types.SimpleNamespace(sleep=lambda s: live.STOP.touch(), time=time.time, perf_counter=time.perf_counter,
+                                      monotonic=time.monotonic)   # the close_only guard's stamp (5 Dec) reads perf_counter
+    paper.close_only_recent = lambda *a, **k: []    # the guard reads no ledger and opens no connection here (7 Dec: on a
+    live.late_tick = lambda *a, **k: None           # trading day its window is open when this test runs); nor the late
+    live.loop()                                     # pass (8 Dec), whose windows are open at 08:40 and 23:50 (late_pass_test)
     check("loop: the start line, and a poll each pass", msgs[-2] == f"live loop started: {live.code_line()}"
           and polls == [1] and "STOP file found" in msgs[-1], msgs[-2:])
 

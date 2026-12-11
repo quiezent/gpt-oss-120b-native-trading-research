@@ -118,20 +118,39 @@ CLOSE_DESC_V1 = ("close_only true marks an order meant only to close. It is sent
 # runs/ml/research/week7_prep/close_only_words/DECISION.md; 314 gpt-oss tokens), copied from that file. 25 Nov 2026: the
 # Researcher's final sentence for its exit-size rule (P with the late gate, models-w3 d13f1c02 week7/co_note/P_DECISION.md)
 # replaces "..., never for other shares you hold, and grows ..."; HELD_LINE loses "only" (the same decision).
+# Which orders count together (close_only.PRICE, Sat 5 Dec 2026): with the switch off, the sentence of 6dde545f; on, the
+# Trading Model Researcher's draft of 5 Dec (in the session the groups; outside it, one same price by limit and stop).
+_SAME_GROUPS = ("could fill at the same moment: stops with stops, limits with limits, a working MKT with both; a MOO, MOC, LOC "
+                "or order sent outside the session with your stops and, separately, your limits; a MKT in the session only "
+                "with working MKTs and CANCEL-PENDING orders.")
+_SAME_PRICE = ("could fill at the same moment. For an order sent in the session those are: stops with stops, limits with "
+               "limits, a working MKT with both; a MOO, MOC, LOC or order with tif OPG with your stops and, separately, your "
+               "limits; a MKT only "
+               "with working MKTs and CANCEL-PENDING orders. For an order sent outside the session they are the orders that "
+               "could fill at one same price as it: a LMT is counted by its limit, a STP by its stop, a TRAIL by the stop "
+               "level the broker gives it; any other order, an order with tif OPG, or one without that price, is counted at "
+               "every price. The desk takes the price where they add up to the most.")
+# The shrink (co.shrink, by type at every check) and when the check runs (live.guard_window: 04:00 to 20:00 ET on trading
+# days, 17:00 on a half day, while a sleeve has outside_hours; price_rule_test fails if none has): the Researcher's words
+# of 5 Dec when PRICE is on.
+_SHRINK_WHEN = ("at intervals of a minute or more from 04:00 to 20:00 ET on trading days (to 17:00 on a half day)" if co.PRICE
+                else "about once a minute in the session")
+_SHRINK_BY = ", by the in-session grouping," if co.PRICE else ""
+_SHRINK_MKT = "a MKT (other than with tif OPG)" if co.PRICE else "a MKT"     # co.shrink cuts a no-group leg last; tif OPG
+                                                                           # has both groups and is cut newest first (5 Dec)
 CLOSE_DESC_V2 = ("close_only true marks an order meant only to close. An order without it is an ordinary order: it can "
                  "open, add to or reverse a position. A close_only order is sent only if your position in that symbol, "
                  "counting fills so far, is on the other side and covers it beside your other close_only orders there that "
-                 "could fill at the same moment: stops with stops, limits with limits, a working MKT with both; a MOO, "
-                 "MOC, LOC or order sent outside the session with your stops and, separately, your limits; a MKT in the "
-                 "session only with working MKTs and CANCEL-PENDING orders. If not, and an order of yours there with the "
+                 + (_SAME_PRICE if co.PRICE else _SAME_GROUPS) + " If not, and an order of yours there with the "
                  "opposite action, not close_only, is working (one listed earlier in the same submit counts, one later "
-                 "does not), it is held (a MOO, MOC or LOC is not): not at the broker, so it cannot fill. At the next "
+                 "does not), it is held (" + (co.AUCTION_WORDS if co.PRICE else "a MOO, MOC or LOC")
+                 + " is not): not at the broker, so it cannot fill. At the next "
                  "check after that order fills, it goes out for that order's fills since the hold (all of them if in the "
                  "same submit) and, while it is at the broker, grows with them up to its size, as far as it fits. When "
                  "that order has ended, the part of its size above what that order had left to fill at the hold goes out "
                  "too, for other shares you held there at the hold, as far as it fits then, and never later. At "
-                 "each look and about once a minute in the session, close_only orders at the broker that could fill at the "
-                 "same moment and together exceed your position are reduced, newest first and a MKT last, or cancelled, as "
+                 "each look and " + _SHRINK_WHEN + ", close_only orders at the broker that" + _SHRINK_BY
+                 + " could fill at the same moment and together exceed your position are reduced, newest first and " + _SHRINK_MKT + " last, or cancelled, as "
                  "is one with no position or on the wrong side. Between those checks one can fill and open a position if "
                  "another order closes it first.")
 CLOSE_DESC = CLOSE_DESC_V2 if co.V2 else CLOSE_DESC_V1

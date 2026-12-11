@@ -60,6 +60,17 @@ BRIEF7's decisions (seventh pass; BRIEF7 wins where the briefs differ; the byte 
     _book_run on that name alone (window n); A2 = sum (m_i**2 - 1) * q5_i**2, B2 = sum (m_i**2 - 1) * q95_i**2;
     qe = q - (sqrt(q**2 + A2) - |q|), qe95 = q95 + (sqrt(q95**2 + B2) - |q95|) (eval/split/events_score.py's E5q, H5q),
     so qe <= q and qe95 >= q95 always. Also left out when a reporting kept name's own percentiles cannot be computed.
+
+ML5.2 (Thu 10 Dec 2026; the byte copy before it is checks/frozen_earnnote_d123b94e/forecast5.py): earn_read also reads a
+held stock outside the validated universe (_outside_stock): its kind is forecast3._earn on forecast._calendar_clause for
+the book's today and look time on the same snapshot (_av_snapshot), so it reports ("earn", the calendar's multiple) exactly
+when its forecast row's note would raise gap1 for the night. ML5.3 (the Researcher's specification of 10 Dec): the
+stock test is forecast.outside_stock, shared with the row, and a cost-only row (a time cap, or too few traded
+sessions) carries the same clause (forecast._cost_only_line), so ML5.2's known exception is gone; a cost-only row with
+gap1 "na" still names the date. A name whose cost read failed has a "not covered (...)" row with no gap1 and no clause,
+and the line still names it (the ML5.3 review; 0 such held names on the record). The widening is BRIEF7's, unchanged: it needs the name's own
+daily bars (trader._daily, data/bars) with an unbroken run of 120 nights; an outside name without them is left out of the
+history and the sentence then names it without the widened figures (as for any reporting name left out).
 """
 
 import copy
@@ -74,11 +85,18 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 
+import forecast
 import forecast3
 import forecast4
 
-VERSION = "ML5.0"                                 # recorded on looks, not shown to models
+VERSION = "ML5.3"                                 # recorded on looks, not shown to models (ML5.1, Thu 10 Dec 2026, a fix: forecast._flags
+                                                  # names an Alpha Vantage calendar report on a stock outside the validated universe;
+                                                  # ML5.2, Thu 10 Dec 2026: such a report with a time of day raises gap1 as for a
+                                                  # validated name, and the book line's earnings sentence covers a held outside stock;
+                                                  # ML5.3, Fri 11 Dec 2026, a fix: one stock test for the row and the book line, and
+                                                  # an outside stock's cost-only row gets the calendar clause)
 ET = ZoneInfo("America/New_York")
+forecast.LOG = lambda msg: LOG(msg)              # ML5.1: forecast._flags's failed calendar reads go where this module's lines go
 
 # ---------------------------------------------------------------- the words (the Researcher's; character for character)
 BOOK_HEAD = "book (your whole sleeve as it is now; working orders are not counted):"
@@ -109,9 +127,9 @@ BOOK_EARN_Q_ONE = "; widened for the larger move gap1's multiple gives that name
 BOOK_EARN_Q_MANY = "; widened for the larger moves gap1's multiples give those names on such a night, the book's 5th-percentile night is {qe} and its 95th-percentile night {qe95}."
 BOOK_EARN_END = "."
 BOOK_EARN_NA = "Whether an earnings release of a name it holds is dated for tonight could not be read."
-DESC_EARN = " When the earnings date this tool holds for a held name falls between today's close and the following open, the line names it and, where its history allows, gives the two percentiles again, widened for that name's larger move on such a night by gap1's multiple."
+DESC_EARN = " When the earnings date this tool holds for a held name is today after the close or the next session before the open, the line names it and, where its history allows, gives the two percentiles again, widened for that name's larger move on such a night by gap1's multiple."
 DESC_MEASURED = " Computed after the fact: in a rolling backtest ({bn} book-nights on {bnn} nights, each a recorded book held fixed on an earlier night) the book's move at the next open was below the line's 5th-percentile figure on {pr} of them, above its 95th-percentile figure on {ph} and below its worst past night on {pw}; on nights when SPY itself moved more than 1.5% either way from close to open it was below the 5th-percentile figure on {pbig}; on nights when a name of the book had an earnings release it was below the 5th-percentile figure on {pe} and above the 95th on {peh} without the widening, {pes} and {pesh} with it (gap1's multiple was fitted on most of those nights); over {n} sleeve-nights from {d0} to {d1} the sleeve's real move was below the 5th-percentile figure on {pq} and below the worst past night on {pl}."
-RECORD_EARN = " The 95th-percentile night is computed as the 5th is. When the earnings date this tool holds for a held name of the validated universe falls between today's close and the following open (the Alpha Vantage calendar's date, whose accuracy was not measured, else our own estimate of the date; it is read from the tool's files as last saved, so a filing since then can be missed; for a name outside that universe no date is held), the line names it and gives the two percentiles again, each moved outward. For each such name its own percentile night is computed as the book's is, for its position alone, and multiplied by the square root of m squared less one, m being the median multiple gap1 applies to such a night ({me} with a calendar date, {me1} with our estimate); the book's percentile is then moved outward by the amount that combining its size with these as the square root of the sum of their squares adds to that size, which treats the name's extra move as independent of the book's ordinary night. The widened figures are left out when such a name is among the names left out of the history or the percentiles cannot be computed."
+RECORD_EARN = " The 95th-percentile night is computed as the 5th is. When the earnings date this tool holds for a held name is today after the close or the next session before the open (the Alpha Vantage calendar's date, whose accuracy was not measured, else, for a name of the validated universe, our own estimate of the date; it is read from the tool's files as last saved, so a filing since then can be missed; for a stock outside that universe the line uses only a calendar date with a time of day), the line names it and gives the two percentiles again, each moved outward. For each such name its own percentile night is computed as the book's is, for its position alone, and multiplied by the square root of m squared less one, m being the median multiple gap1 applies to such a night ({me} with a calendar date, {me1} with our estimate); the book's percentile is then moved outward by the amount that combining its size with these as the square root of the sum of their squares adds to that size, which treats the name's extra move as independent of the book's ordinary night. The widened figures are left out when such a name is among the names left out of the history or the percentiles cannot be computed."
 RECORD_EVENTS = " The book's move was above the 95th-percentile figure on {ph} of the backtest's book-nights and on {rh} of the {n} sleeve-nights ({prh}). On the {en} book-nights of the backtest when a name of the book had an earnings release ({enn} nights; release times from SEC filings, and from the Alpha Vantage calendar for opens from 19 Oct 2026) the move was below the 5th-percentile figure on {pe} and above the 95th on {peh}; with the widening, on {pes} and {pesh}; where those names were 15% or more of the book's gross, {pe15} and {peh15} without the widening and {pes15} and {pesh15} with it. On those of them with the open from 19 Oct 2026 ({ena} book-nights on {enna} nights): {pea} below and {peah} above without the widening, {pesa} and {pesah} with it, against {pna} and {pnah} on that period's nights without a release. On the {rn} of the {n} sleeve-nights with such a release ({rnn} nights) the real move was below the 5th-percentile figure on {ra} without the widening and on {rb} with it, and the widened figure's quantile loss was {rql} times the other's: it was wider than those nights needed. gap1's multiple was fitted on nights up to the 6 Nov 2026 open, which are most of the backtest's, so the widened figures are partly in-sample. The widening was scored with the multiple for a calendar date only, on the nights the releases came; the smaller multiple for our own date estimate was not scored for the book."
 BOOK_RECORD = "- book line: arithmetic on the sleeve's beta-weighted net, and the history of today's positions held fixed on each name's own daily bars (close to next open, up to 500 nights; a weekend or holiday counts as one night; a name without an unbroken run of at least 120 nights of bars up to the window's end is left out, and the line says so). The 5th-percentile night is taken from the past nights after scaling each by the book's volatility now over its volatility then (an exponentially weighted standard deviation of its nightly moves, decay 0.94; the first 20 nights of a book's history only start that measure and are not counted), so it widens after large recent nights and can lie beyond the worst night as printed. The betas are the state's: a 60-session beta to SPY for each name, shrunk one third toward 1 for a stock of the validated universe, unshrunk for an ETF and for a name outside it, and 1.0 where a name has none. It forecasts nothing: it does not say what the next open will be."
 RECORD_MEASURED = " After the fact, in a rolling backtest of {bk} recorded books, each held fixed over earlier nights ({bn} book-nights on {bnn} nights, which overlap; names left out of the history are left out of the move), the book's move at the next open was below the 5th-percentile figure on {pr} and below the worst past night on {pw}; on the nights when SPY itself moved more than 1.5% either way from close to open it was below the 5th-percentile figure on {pbig}. On {n} sleeve-nights from {d0} to {d1} ({nn} distinct nights; no sleeve saw the line then) the sleeve's real move was below the 5th-percentile figure on {a} ({pa}) and below the worst past night on {c} ({pc}), the {c} after the closes of {dates}. With SPY's realised move, the beta arithmetic missed the book's move by {errb} of the sleeve at the median in the backtest (correlation {rb}; betas rebuilt from daily bars) and the real move by {err} on the {n} sleeve-nights (correlation {r}; {r0} on the {n0} of them before the {dcut} close)."
@@ -517,13 +535,25 @@ def _earn_row(events, ef, s, c, F, conf, now):
     return row
 
 
+def _outside_stock(s, as_of):
+    """Whether a held name that is not in ML2's cached document is read as a stock outside the validated universe
+    (forecast._flags gives a calendar clause only to a stock). ML5.3: forecast.outside_stock, the one test the row and the
+    book line share: the newest on-demand document dated on or before as_of, else the desk's ETF list and bondfx by
+    symbol, else a stock (ML5.2 read the lists first, then as_of's document only)."""
+    return forecast.outside_stock(s, as_of)
+
+
 def earn_read(gw, text, book):
     """BRIEF6 decision 1: {"night": [d0, d1], "names": {held symbol: "earn" | "earn_e1"}} or {"na": reason}.
     as_of from forecast4's text (its first line, as forecast4._run reads it), sim = hasattr(gw, "forecast_provider");
     the night is forecast4._fc4(as_of, sim)["night"], and it must start on the book's today. A held name reports when
-    forecast3._earn(events.note(row), night) gives a kind, row being _earn_row's; only names in ML2's cached document
-    for as_of (forecast.OUT/fc_<as_of>.json, forecast.run's covered names) and in events' companies.json are read (any
-    other has no known release). gw is never called; no network, no file written."""
+    forecast3._earn(events.note(row), night) gives a kind, row being _earn_row's; of the names in ML2's cached document
+    for as_of (forecast.OUT/fc_<as_of>.json, forecast.run's covered names) only those in events' companies.json are
+    read. ML5.2: a held name not in that document that _outside_stock counts as a stock reports when
+    forecast3._earn(forecast._calendar_clause(name, today, now, snapshot), night) gives a kind; a row the clause cannot
+    word costs that name only (one LOG line, not named; forecast._flags gives its row no clause either, so gap1 is not
+    raised for it), never the other names' read; so does a name _outside_stock cannot test (one LOG line, not named). gw is
+    never called; no network, no file written."""
     try:
         first = text.split("\n", 1)[0] if isinstance(text, str) else ""
         if not first.startswith("as of the close of "):
@@ -544,19 +574,41 @@ def earn_read(gw, text, book):
         rows = json.loads((forecast.OUT / f"fc_{as_of}.json").read_text(encoding="utf-8")).get("forecasts") or {}
         names = {}
         cov = [s for s in held if s in rows]
-        if cov:
-            from ml_research import edgar_fetch as ef
+        out = []                                        # ML5.2: held stocks outside it
+        for s in (s for s in held if s not in rows):
+            try:
+                if _outside_stock(s, as_of):
+                    out.append(s)
+            except Exception as e:                      # noqa: BLE001 - that name only, logged
+                try:                                    # review of 10 Dec: a LOG that raises must not cost the others
+                    LOG(f"earnings read: stock test off for {s} ({type(e).__name__}: {str(e)[:120]})".replace("\n", " "))
+                except Exception:                       # noqa: BLE001
+                    pass
+        if cov or out:
             from ml_research import events
-            comp = json.loads((events.EDGAR / "companies.json").read_text())
-            F = events.filings()
             now = _now_of(book)
             conf = _av_snapshot(events, now.astimezone(ET).strftime("%Y%m%d"))
+        if cov:
+            from ml_research import edgar_fetch as ef
+            comp = json.loads((events.EDGAR / "companies.json").read_text())
+            F = events.filings()
             for s in cov:
                 if comp.get(s) is None:
                     continue
                 kind = forecast3._earn(events.note(_earn_row(events, ef, s, comp[s], F, conf, now)), night)
                 if kind:
                     names[s] = kind
+        for s in out:                                   # ML5.2: the clause forecast._flags gives the name's row
+            try:
+                kind = forecast3._earn(forecast._calendar_clause(s, today, now, conf), night)
+            except Exception as e:                      # noqa: BLE001 - as forecast._flags: that name only, logged
+                try:                                    # review of 10 Dec: a LOG that raises must not cost the others
+                    LOG(f"earnings read: calendar clause off for {s} ({type(e).__name__}: {str(e)[:120]})".replace("\n", " "))
+                except Exception:                       # noqa: BLE001
+                    pass
+                continue
+            if kind:
+                names[s] = kind
         return {"night": [night[0], night[1]], "names": names}
     except Exception as e:                              # noqa: BLE001 - the read is lost, never the line
         return {"na": f"{type(e).__name__}: {str(e)[:160]}"}
@@ -707,7 +759,7 @@ def _with_record(out):
 
 # ---------------------------------------------------------------- the tool
 def run(gw, args, sleeve_value=None, look=None, book=None):
-    """The forecast tool, ML5.0: forecast4.run, plus the book line when `book` is given (see the module docstring)."""
+    """The forecast tool, ML5.2: forecast4.run, plus the book line when `book` is given (see the module docstring)."""
     out = forecast4.run(gw, args, sleeve_value=sleeve_value, look=look)
     if book is None:
         return out

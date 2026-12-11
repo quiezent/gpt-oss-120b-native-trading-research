@@ -28,6 +28,7 @@ import json
 import math
 import os
 import re
+import sys
 import threading
 import time
 from datetime import date, timedelta
@@ -378,9 +379,87 @@ def _is_etf(doc):
     return (doc.get("stock_type") or "").upper() in ("ETF", "ETN")
 
 
-def _flags(doc, bond=""):
+def _log_default(msg):
+    try:
+        sys.stderr.write(f"forecast: {msg}" + "\n")
+    except Exception:                                   # noqa: BLE001 - logging never costs the call
+        pass
+
+
+LOG = _log_default              # forecast5 (ML5.1) routes it to its own LOG: live.log in the loop, BOOK_LOG in a Fable look
+
+# ML5.1 (Thu 10 Dec 2026; the Trading Model Researcher's words, at Clayton's request of 06:38 ET): a stock outside the
+# validated universe was never looked up in the Alpha Vantage calendar, though events._confirmed_dates reads every symbol
+# of the newest snapshot (cand4-ml shorted DOCU on 3 Dec two hours before its report; the gap was +14%). The note now
+# names a calendar report 0-9 sessions ahead. The words must not match forecast3.CAL or EST: gap1 is not raised for it.
+AV_OUTSIDE = "(neither gap1 nor the book line is adjusted for this date)"
+# ML5.2 (Thu 10 Dec 2026; Clayton: "Please do the 5 items you suggested to improve ML"; the Trading Model Researcher's
+# ruled words): a row WITH a time of day, dated on a session, now gets the clause a validated name gets from events.note,
+# "next earnings YYYY-MM-DD (after close|before open; Alpha Vantage calendar)", which forecast3.CAL matches, so gap1 is
+# raised for that night exactly as for a validated name (the same multiple: on 212 outside name-nights of 19 Oct-7 Dec 2026
+# the realized gap over the unraised median had a median of 6.39, 90% interval 5.42-7.55, against the tool's 6.391;
+# week8/ml51/bt_earn). The clause ending in AV_OUTSIDE stays where gap1 is still not raised: a row with no time of day, a
+# before-open date equal to today (at every look of that day: 97.4% of pre-open item-2.02 8-Ks are accepted before 09:00
+# ET, so "next" would be false at the first look; the Researcher's ruling of 10 Dec on Trader Training's review), and a
+# date that is not a session (a weekend or holiday; forecast3._earn matches session dates only).
+AV_WHEN_NOTE = "next earnings {day} ({when}; Alpha Vantage calendar)"     # events.note's words for a validated name
+
+
+def _calendar_clause(sym, today=None, now=None, conf=None):
+    """The note's calendar clause for a stock outside the validated universe: the Alpha Vantage snapshot's row for `sym`
+    (conf: events._confirmed_dates()'s map, the newest snapshot, when None; its symbol matching, dash and dot to space)
+    when its reportDate is 0 to 9 sessions from `today` (events.note's window, counted as events.calendar_fields counts
+    it); "" with no row, a row dated before today, one 10 or more sessions ahead, or one dated after the last session of
+    events.calendar()'s list (31 Dec 2027), whose weekdays and holidays that list does not know.
+    ML5.2: a row with a time of day gives AV_WHEN_NOTE (gap1 is raised for its night, forecast3._earn), except a
+    before-open date equal to `today`, at any time of that day (the release is almost always out before the first look;
+    a validated name's earnings 8-K check removes its date then, and outside names have no 8-K check), and a date that is not a
+    session (a weekend or holiday; forecast3._earn reads only a session date, after close on the night's first or before
+    open on its second, so gap1 is not raised for it): both give "Alpha Vantage calendar: earnings YYYY-MM-DD after
+    close|before open AV_OUTSIDE". A row with no time of day gives "..., time of day not given and the date may itself be
+    an estimate AV_OUTSIDE". now: an aware datetime, the clock (ET) when None; today: now's ET date when None. Raises on a
+    failed read or a row it cannot word (_flags logs it, no clause)."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from ml_research import events
+    key = str(sym or "").replace("-", " ").replace(".", " ")
+    if not key:
+        return ""
+    hit = (events._confirmed_dates()[0] if conf is None else conf).get(key)
+    if not hit:
+        return ""
+    day, when = hit[0], (hit[1] or "").strip()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day or ""):
+        raise ValueError(f"reportDate {day!r}")
+    et = ZoneInfo("America/New_York")
+    now = (now or datetime.now(et)).astimezone(et)
+    if today is None:
+        today = now.strftime("%Y-%m-%d")
+    if day < today:                 # as events.live's conf[s][0] >= today: a past holiday or weekend date would count as k=0
+        return ""
+    sess = events.calendar()[0]
+    if day > sess[-1]:             # ML5.2: past the session list's end (31 Dec 2027) the count cannot tell a session
+        return ""
+    k = int(np.searchsorted(sess, day, "left")) - int(np.searchsorted(sess, today, "left"))
+    if not 0 <= k < 10:
+        return ""
+    if when in events.AV_WHEN:
+        i = int(np.searchsorted(sess, day, "left"))
+        not_session = i >= len(sess) or sess[i] != day        # a weekend or holiday: forecast3._earn reads session dates only
+        if not_session or (when == "pre-market" and day == today):
+            return f"Alpha Vantage calendar: earnings {day} {events.AV_WHEN[when]} {AV_OUTSIDE}"
+        return AV_WHEN_NOTE.format(day=day, when=events.AV_WHEN[when])
+    if not when:
+        return f"Alpha Vantage calendar: earnings {day}, time of day not given and the date may itself be an estimate {AV_OUTSIDE}"
+    raise ValueError(f"timeOfTheDay {when!r}")
+
+
+def _flags(doc, bond="", today=None, now=None):
     """The note's warnings for a name scored outside the validated universe; `bond` is bondfx.apply()'s clause for a
-    bond, credit or currency fund (bondfx.group never gives a leveraged or inverse fund one)."""
+    bond, credit or currency fund (bondfx.group never gives a leveraged or inverse fund one). A stock (not an ETF) gets
+    _calendar_clause after "no 8-K earnings correction" when it has one (ML5.1; ML5.2: with a time of day on a session,
+    the validated names' "next earnings" clause, so gap1 is raised); a failed calendar read is logged and leaves the note
+    as before."""
     r, name, etf = doc["row"], doc.get("long_name") or "", _is_etf(doc)
     out = ["outside the validated universe" + (" (an ETF: session ranges were validated on stocks)" if etf else "")]
     if bondfx.group(doc.get("symbol", ""), name, doc.get("stock_type")):
@@ -389,9 +468,67 @@ def _flags(doc, bond=""):
         out.append("leveraged, inverse or volatility product (daily reset): not validated")
     elif not etf:
         out.append("no 8-K earnings correction")
+        try:
+            cal = _calendar_clause(doc.get("symbol", ""), today, now)
+        except Exception as e:                          # noqa: BLE001 - a failed calendar read costs the clause, never the row
+            cal = ""
+            try:
+                LOG(f"calendar clause off for {doc.get('symbol')}: {type(e).__name__}: {str(e)[:120]}")
+            except Exception:                           # noqa: BLE001
+                pass
+        if cal:
+            out.append(cal)
     if (r.get("iv_pct") or 0) > 99:
         out.append(f"implied vol {r['iv_pct']:g}% is above the training range (99%)")
     return "; ".join(out)
+
+
+def _doc_is_stock(sym, doc):
+    """As _flags reads an on-demand document: a stock unless it is an ETF or ETN or a fund bondfx groups."""
+    return not (_is_etf(doc) or bondfx.group(sym, doc.get("long_name") or "", doc.get("stock_type")))
+
+
+def outside_stock(sym, as_of):
+    """ML5.3 (the Trading Model Researcher's specification of 10 Dec 2026): whether a name outside ML2's cache counts as a
+    stock outside the validated universe. One test for the name's cost-only row (_cost_only_line) and the book line
+    (forecast5.earn_read); a scored row's _flags reads that day's document the same way (_doc_is_stock). The type comes
+    from the newest on-demand document for `sym` dated on or before as_of (ONDEMAND/<YYYYMMDD>/<SYM>.json, read only;
+    a time-capped name has none for as_of, but often an earlier one); with none, the desk's ETF list (trader.etfs) and
+    bondfx.group by symbol; else a stock (the type is not known offline)."""
+    fname = f"{sym.replace(' ', '_')}.json"
+    days = sorted((p.name for p in ONDEMAND.iterdir() if p.is_dir() and p.name.isdigit() and p.name <= as_of),
+                  reverse=True) if ONDEMAND.is_dir() else []
+    for d in days:
+        try:
+            doc = json.loads((ONDEMAND / d / fname).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(doc, dict):
+            return _doc_is_stock(sym, doc)
+    import trader
+    return not (sym in trader.etfs() or bondfx.group(sym))
+
+
+def _cost_only_line(o, why, as_of, sess, today=None, now=None):
+    """The row of a name outside the cache that has a live cost row but no risk row (why: a time cap, too few traded
+    sessions, no data). ML5.3: an outside stock (outside_stock) gets the clause _flags gives a scored stock, after the
+    note, so forecast4 raises its gap1 (when it has gap1 inputs) and the book line names it from the same clause; a fund
+    or ETF, or a name with no clause, reads exactly as before. A failed read costs the clause only (logged as _flags logs
+    it). today, now: as _calendar_clause's (the clock when None)."""
+    f = lambda x: "na" if x is None else f"{x:g}"
+    line = (f"{o['symbol']} {f(o.get('price'))} na na na {f(o['spread_bps'])}({f(o['spread_bps_10'])}-"
+            f"{f(o['spread_bps_90'])}) {f(o['cost_bps'])}({f(o['cost_bps_10'])}-{f(o['cost_bps_90'])}) "
+            f"{o['tier']} {f(o['adv_usd_m'])}{' na na' if sess else ''} na na "
+            f"{why.get(o['symbol'], 'not in the risk universe')}; cost from live data (rough)")
+    try:
+        cal = _calendar_clause(o["symbol"], today, now) if outside_stock(o["symbol"], as_of) else ""
+    except Exception as e:                              # noqa: BLE001 - a failed calendar read costs the clause, never the row
+        cal = ""
+        try:
+            LOG(f"calendar clause off for {o['symbol']}: {type(e).__name__}: {str(e)[:120]}")
+        except Exception:                               # noqa: BLE001
+            pass
+    return f"{line}; {cal}" if cal else line
 
 
 def _final(note):
@@ -668,8 +805,5 @@ def run(gw, args, sleeve_value=None, look=None):
                     lines.append(f"{o['symbol']} not covered ("
                                  f"{'cost skipped (time cap): ask again' if 'time cap' in n else n or o['error']})")
                     continue
-                lines.append(f"{o['symbol']} {f(o.get('price'))} na na na {f(o['spread_bps'])}({f(o['spread_bps_10'])}-"
-                             f"{f(o['spread_bps_90'])}) {f(o['cost_bps'])}({f(o['cost_bps_10'])}-{f(o['cost_bps_90'])}) "
-                             f"{o['tier']} {f(o['adv_usd_m'])}{' na na' if sess else ''} na na "
-                             f"{why.get(o['symbol'], 'not in the risk universe')}; cost from live data (rough)")
+                lines.append(_cost_only_line(o, why, as_of, sess))      # ML5.3: an outside stock's calendar clause
     return "\n".join(lines)

@@ -309,7 +309,8 @@ def fc_syms(args):
 def fc_stubs(M, p):
     """forecast.run's live path (module M: the current one or a week-2 version) fed the parsed inputs."""
     from ml_research import cost, events, macro_feats
-    keep = {k: getattr(M, k, None) for k in ("live_provider", "_today_et", "_prev_session", "_session", "_cost_row", "_outside")}
+    keep = {k: getattr(M, k, None) for k in ("live_provider", "_today_et", "_prev_session", "_session", "_cost_row", "_outside",
+                                             "_calendar_clause")}
     keep_ext = (events.live, macro_feats.macro_today, cost.live)
     names_out = lambda names: [p["costs"].get(s, {"symbol": s, "error": "no cost row"}) for s in names]
 
@@ -324,6 +325,9 @@ def fc_stubs(M, p):
     M._session = lambda gw, covered, iv_hint=None: (p["snote"], dict(p["sess"]))
     M._cost_row = lambda r, notional: r.get("_c")
     M._outside = lambda gw, names, rows, notional, as_of, snote, sess, *t0: ({o["symbol"]: o for o in names_out(names)}, dict(p["why"]))
+    # ML5.3 review (10 Dec 2026): the calendar clause (forecast._calendar_clause, reached by _flags and _cost_only_line) reads
+    # the clock and the newest Alpha Vantage snapshot, later data for a replayed week-2 look; off here (ML5.2's replay output)
+    M._calendar_clause = lambda *a, **k: ""
     events.live, macro_feats.macro_today = ev_live, (lambda: p["macro"])
     cost.live = lambda gw, symbols, notional: {"orders": names_out(symbols)}
     try:

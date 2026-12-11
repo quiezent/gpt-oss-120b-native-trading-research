@@ -1,4 +1,4 @@
-"""Score the forecast tool's outside names before the first look (Clayton, 9 Nov 2026: "a major issue"; at 13:00 UTC+8
+"""Score the forecast tool's outside names before the first look (Clayton, 9 Nov 2026: "a major issue"; at 13:00 MYT
 the same day: a fix for every ML sleeve, Base + ML2.2 included). In week 4 the ML sleeves asked about 30-49 names a day
 outside ML2's cached universe, which the tool scores on demand inside its time cap, and 13 of 280 ML looks hit that cap,
 so 41 requests got no risk columns. This runs the look's own functions ahead of time, forecast._ondemand (ML2's rows)

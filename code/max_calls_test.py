@@ -344,6 +344,7 @@ check("the MCP server counts to TRADER_MAX_CALLS: 12 when it is absent, 15 when 
       "calls)'), and 12 when it is malformed or above the top", ok_mcp, {k: (v.get("limit"), (v.get("out") or [v.get("error")])[-1]) for k, v in mcp.items()})
 
 # ================================================================ 4. the real live.look() on fakes
+import limit15  # noqa: E402
 import live  # noqa: E402
 import paper  # noqa: E402
 
@@ -364,6 +365,9 @@ RUNNING = {}
 BUY = {"symbol": "SPY", "action": "BUY", "quantity": 5, "type": "MKT", "tif": "DAY"}
 
 
+AOO = []          # every all_open_orders() read (the 15-order line, 8 Dec)
+
+
 class Client10:
     def __init__(self):
         self.placed = []
@@ -371,6 +375,13 @@ class Client10:
     def place(self, *a, **k):
         self.placed.append(a)
         return {"status": "Submitted"}
+
+    def all_open_orders(self):      # every client's: 12 NVDA buys (one CANCEL-PENDING), 3 filled ones, 9 AMD sells
+        AOO.append(1)
+        return ([{"symbol": "NVDA", "action": "BUY", "quantity": 5, "status": "PreSubmitted", "client_id": 10}] * 11
+                + [{"symbol": "NVDA", "action": "BUY", "quantity": 5, "status": "PendingCancel", "client_id": 1}]
+                + [{"symbol": "NVDA", "action": "BUY", "quantity": 5, "status": "Filled", "client_id": 10}] * 3
+                + [{"symbol": "AMD", "action": "SELL", "quantity": 1, "status": "Submitted", "client_id": 10}] * 9)
 
     def __getattr__(self, name):
         return lambda *a, **k: []
@@ -492,6 +503,7 @@ patches = [
     (live, "gateway", fake_gateway), (live, "reconcile", lambda gw: {}), (live, "ml2_guard", lambda: None),
     (live, "account_margin", lambda gw: None), (live, "LOOKING", TMP / "LOOKING"), (live, "GPTOSS_LANES", 1),
     (live, "LOOP", TMP / "LOOP.json"), (live, "LIVE", TMP / "live"), (live, "save_memo", lambda *a, **k: None),
+    (live, "PF_FILE", TMP / "live" / "place_failed.json"),     # place_failed's ledger (4b writes it): never the checkout's
     (live, "open_whatif", lambda: (None, False)), (live, "read_account", lambda link, gw: None),
     (live, "sleeves_total", lambda *a, **k: 360000.0),
     (live, "log", logs.append), (live, "load_memo", lambda n: {}), (live, "sessions_left", lambda t: 5),
@@ -502,6 +514,7 @@ patches = [
     (agent, "sample_once", fake_sample_once), (agent, "parse_any", fake_parse), (agent, "gptoss_look", spy_gptoss), (agent, "claude_look", spy_claude),
     (trader, "Data", FakeData), (trader, "PaperWorld", FakeWorld), (trader, "state_text", fake_state_text),
     (trader, "tokenizer", lambda: fake_tok),
+    (limit15, "fix_loaded", lambda: True),      # a tws with the Owner's drop-on-timeout fix (section 4c: without it)
 ]
 saved = [(m, a, getattr(m, a)) for m, a, _ in patches]
 saved_mod = sys.modules.get("tinker_cookbook.renderers.gpt_oss")
@@ -540,6 +553,20 @@ check("a malformed max_calls is logged at the look, naming the limit kept",
       any(m.startswith("odd: max_calls '15' is not a whole number from 1 to 30") and m.endswith("so the limit is 12 research calls")
           for m in logs) and not any(m.startswith(("cand1: max_calls", "plain: max_calls", "base-90k: max_calls")) for m in logs),
       [m for m in logs if "max_calls" in m])
+
+# the 15-order line (8 Dec): one read of every client's orders for the whole look; the same line in every text B sleeve's
+# state, the Claude sleeve's too, straight after its open orders; not in text A's (the frozen control)
+LINE15 = (limit15.HEAD + " Sides with 10 or more at 10:31 ET: NVDA buy 12; every other side had fewer than 10.")
+check("the 15-order line: one all_open_orders read for the look; every text B sleeve (Claude too) has the same line after its "
+      "open orders, timed by live's clock (frozen here; the read's own end time is limit15_test's); text A has none; each "
+      "text B record keeps the read",
+      AOO == [1] and all(LINE15 in r["state_text"] and r["state_text"].count(limit15.HEAD) == 1
+                         and ("Open orders: none." + chr(10) + LINE15) in r["state_text"]
+                         and r["state"]["limit15"]["sides"] == {"NVDA buy": 12}
+                         and r["state"]["limit15"]["read_at"].startswith("2026-11-16T10:31")
+                         for n, r in recs.items() if n != "base-90k")
+      and limit15.HEAD not in recs["base-90k"]["state_text"] and "limit15" not in recs["base-90k"]["state"],
+      (AOO, {n: r["state_text"][r["state_text"].find("Open orders"):][:300] for n, r in recs.items()}))
 
 # ================================================================ 5. the forced-submit settings, per sleeve
 D_MODE, D_LINE = agent.FORCED_MODE, agent.FINAL_LINE
@@ -580,6 +607,141 @@ check("the lineup (Clayton, 15 Nov: \"1. Reasoning turn plus new final line 2. T
       and not any(k in lineup[n] for n in ("base-90k", "fable", "fable-ml") for k in ("forced_mode", "final_line"))
       and not any(live.switch_bad(v) for v in lineup.values()), want_lineup)
 check("the module's defaults are as at 19405df: plain, final line off", (D_MODE, D_LINE) == (OLD.FORCED_MODE, OLD.FINAL_LINE) == ("plain", False))
+
+
+# ================================================================ 4b. the shared client-10 session dropping mid-round (relink, 8 Dec)
+# From tws's 8 Dec fix, a read that ends without its end message disconnects the session and every later call raises 504
+# until gw.connect(). Here the 15-order read drops it, and so does the first gpt-oss sleeve's first placement: the look
+# reconnects before the states and before the next sleeve, so only the dropped step is lost.
+import tws  # noqa: E402
+
+
+class DropClient10:
+    """A client 10 whose session drops at the 15-order read and at its first placement; while down, every call raises the
+    framework's 504; connect() brings it back."""
+    def __init__(self):
+        self.connected, self.connects, self.placed, self.dropped = True, 0, [], []
+
+    def _up(self):
+        if not self.connected:
+            raise tws.GatewayError("Not connected to IB Gateway (it restarts daily at 05:00 ET); call connect() to reconnect", 504)
+
+    def connect(self):
+        self.connects += 1
+        self.connected = True
+
+    def all_open_orders(self):
+        self._up()
+        self.connected = False
+        self.dropped.append("all_open_orders")
+        raise tws.GatewayError("No reply from IB Gateway to the all open orders request within 30s")
+
+    def place(self, *a, **k):
+        self._up()
+        if not self.placed:
+            self.placed.append(None)
+            self.connected = False
+            self.dropped.append("place")
+            raise tws.GatewayError("No reply from IB Gateway to the open orders request within 30s")
+        self.placed.append(a)
+        return {"status": "Submitted"}
+
+    def __getattr__(self, name):
+        def call(*a, **k):
+            self._up()
+            return []
+        return call
+
+
+DROP = []
+
+
+@contextlib.contextmanager
+def drop_gateway():
+    gw = DropClient10()
+    DROP.append(gw)
+    yield gw
+
+
+GPT = [n for n in SLEEVES if not SLEEVES[n]["model"].startswith("claude-")]   # the lanes, in order (GPTOSS_LANES 1)
+RDROP = []
+
+
+def drop_run(gw, name, args, **k):
+    """A research call; during the second gpt-oss sleeve's sampling the shared session drops in the background (as a close_only
+    check's read that timed out would), so that sleeve's act must reconnect first."""
+    if who.name == SLEEVES[GPT[1]]["model"] and not RDROP and DROP:
+        RDROP.append(1)
+        DROP[0].connected = False
+        DROP[0].dropped.append("research")
+    return "quote result"
+
+
+TMP2 = Path(tempfile.mkdtemp())
+logs.clear(), rows.clear(), seen.clear(), seen_claude.clear(), RUNNING.clear()
+patches2 = [(m, a, v) for m, a, v in patches if (m, a) not in ((live, "gateway"), (live, "LIVE"), (live, "LOOKING"), (live, "LOOP"),
+                                                                 (tools, "run"), (live, "PF_FILE"))]
+patches2 += [(live, "gateway", drop_gateway), (live, "LIVE", TMP2 / "live"), (live, "LOOKING", TMP2 / "LOOKING"),
+             (live, "LOOP", TMP2 / "LOOP.json"), (tools, "run", drop_run), (live, "PF_FILE", TMP2 / "live" / "place_failed.json")]
+saved2 = [(m, a, getattr(m, a)) for m, a, _ in patches2]
+for m, a, v in patches2:
+    setattr(m, a, v)
+sys.modules["tinker_cookbook.renderers.gpt_oss"] = rmod
+try:
+    live.look(dry_run=False)
+finally:
+    for m, a, v in saved2:
+        setattr(m, a, v)
+    if saved_mod is None:
+        sys.modules.pop("tinker_cookbook.renderers.gpt_oss", None)
+    else:
+        sys.modules["tinker_cookbook.renderers.gpt_oss"] = saved_mod
+recs2 = {p.stem.rsplit("-", 1)[0]: json.loads(p.read_text(encoding="utf-8")) for p in (TMP2 / "live").glob("*/*.json")}
+look_gw = DROP[0]
+gpt = [n for n in SLEEVES if not SLEEVES[n]["model"].startswith("claude-")]
+placed_by = [n for n in gpt if recs2.get(n, {}).get("call") and not recs2[n].get("place_failed")]
+check("4b: the 15-order read drops the session: the states say 'could not be read', the look reconnects once before them, "
+      "and every sleeve still gets its look",
+      look_gw.dropped[:1] == ["all_open_orders"] and set(recs2) == set(SLEEVES)
+      and all(limit15.HEAD + " " + limit15.UNREAD in r["state_text"] for n, r in recs2.items() if n != "base-90k")
+      and "look: client 10's session was down; reconnected" in logs, (look_gw.dropped, sorted(recs2), logs[-6:]))
+check("4b: the first sleeve's placement drops it again: that one placing fails, the next sleeve reconnects first; the session "
+      "drops again while that sleeve samples, and it reconnects before its act; every later gpt-oss sleeve places",
+      look_gw.dropped == ["all_open_orders", "place", "research"] and look_gw.connects == 3
+      and recs2[gpt[0]].get("place_failed") and placed_by == gpt[1:] and len(look_gw.placed) == 1 + len(gpt) - 1
+      and logs.count(f"{gpt[1]}: client 10's session was down; reconnected") == 2,
+      (look_gw.dropped, look_gw.connects, placed_by, [m for m in logs if "session was down" in m]))
+
+
+# ================================================================ 4c. a tws without the drop-on-timeout fix: the line is held
+# (the Trading Model Researcher's condition, 8 Dec: without the fix a stray End can make all_open_orders return 0 rows as a
+# clean answer, so "No side had 10 or more" could be false)
+AOO.clear()
+TMP3 = Path(tempfile.mkdtemp())
+logs.clear(), rows.clear(), seen.clear(), seen_claude.clear(), RUNNING.clear()
+patches3 = [(m, a, v) for m, a, v in patches if (m, a) not in ((live, "LIVE"), (live, "LOOKING"), (live, "LOOP"),
+                                                                 (limit15, "fix_loaded"), (live, "PF_FILE"))]
+patches3 += [(live, "LIVE", TMP3 / "live"), (live, "LOOKING", TMP3 / "LOOKING"), (live, "LOOP", TMP3 / "LOOP.json"),
+             (limit15, "fix_loaded", lambda: False), (live, "PF_FILE", TMP3 / "live" / "place_failed.json")]
+saved3 = [(m, a, getattr(m, a)) for m, a, _ in patches3]
+for m, a, v in patches3:
+    setattr(m, a, v)
+sys.modules["tinker_cookbook.renderers.gpt_oss"] = rmod
+try:
+    live.look(dry_run=False)
+finally:
+    for m, a, v in saved3:
+        setattr(m, a, v)
+    if saved_mod is None:
+        sys.modules.pop("tinker_cookbook.renderers.gpt_oss", None)
+    else:
+        sys.modules["tinker_cookbook.renderers.gpt_oss"] = saved_mod
+recs3 = {p.stem.rsplit("-", 1)[0]: json.loads(p.read_text(encoding="utf-8")) for p in (TMP3 / "live").glob("*/*.json")}
+check("4c: without the fix no all_open_orders read is made, no sleeve's state has the line, each text B record says it was "
+      "held, and the look says so once; every sleeve still gets its look",
+      AOO == [] and set(recs3) == set(SLEEVES) and not any(limit15.HEAD in r["state_text"] for r in recs3.values())
+      and all(r["state"]["limit15"].get("held") for n, r in recs3.items() if n != "base-90k")
+      and sum("15-order line held" in m for m in logs) == 1, (AOO, sorted(recs3), [m for m in logs if "15-order" in m]))
 
 print("ALL OK" if all(ok) else "FAILED")
 sys.exit(0 if all(ok) else 1)

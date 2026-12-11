@@ -205,10 +205,10 @@ R = {"NVDA": {"symbol": "NVDA", "last": 136.27, "last_time": utc(MON, "08:47"), 
      "SMH": {"symbol": "SMH", "last": 400.0, "last_time": utc(FRI, "12:59"), "close": 400.0},
      premarket.fut_key("ES"): {"symbol": "ES", "last": 7000.0, "last_time": utc(MON, "08:50"), "close": 6830.0, "contract": "202612"},
      premarket.fut_key("NQ"): {"symbol": "NQ", "last": 25000.0, "last_time": utc(MON, "08:50"), "close": 24130.0, "contract": "202612"}}
-check("trade_today: today 04:00-09:30 only; yesterday's, an error, a 03:59 or a 09:30 trade is none",
+check("trade_today: from 20:00 ET the day before to 09:30 today (7 Dec); Friday's, an error or a 09:30 trade is none",
       premarket.trade_today(R["NVDA"], MON)[0] == 136.27 and premarket.trade_today(R["WSM"], MON) is None
       and premarket.trade_today(R["AXTI"], MON) is None
-      and premarket.trade_today({"last": 1.0, "last_time": utc(MON, "03:59")}, MON) is None
+      and premarket.trade_today({"last": 1.0, "last_time": utc(MON, "03:59")}, MON) is not None   # 04:00 until 7 Dec
       and premarket.trade_today({"last": 1.0, "last_time": utc(MON, "09:30")}, MON) is None
       and premarket.trade_today({"last": 1.0, "last_time": utc(MON, "04:00")}, MON) is not None
       and premarket.trade_today({"last": 1.0, "last_time": utc(FRI, "08:30")}, MON) is None)   # an earlier day's
@@ -306,7 +306,7 @@ check("review: a held stock named ES (Eversource) keeps its own quote; the futur
 R2 = {**R, "ES": {"symbol": "ES", "last": 95.0, "last_time": utc(MON, "08:40"), "close": 94.0}}
 t2, r2 = premarket.block([{"symbol": "ES", "quantity": 10, "ref": 94.0}], 0.0, 940.0, R2, MON)
 check("review: the ES stock's block line is from its own quote (+1.1%), not the future's", "ES 95.00 at 08:40, +1.1%" in t2, t2)
-check("review: status: an errored, timed-out or timeless quote is unknown; a trade before today's 04:00 is none",
+check("review: status: an errored, timed-out or timeless quote is unknown; a trade before 20:00 ET the day before is none",
       premarket.status(R["AXTI"], MON) == ("unknown",) and premarket.status({"last": 1.0, "timed_out": True}, MON) == ("unknown",)
       and premarket.status({"mark": 5.0}, MON) == ("unknown",) and premarket.status(R["WSM"], MON) == ("none",)
       and premarket.status(R["NVDA"], MON)[0] == "trade")

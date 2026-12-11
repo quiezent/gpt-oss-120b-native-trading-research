@@ -39,6 +39,96 @@ AUCTION_TYPES = frozenset({"MOO", "MOC", "LOC"})
 GROUPS = ("stop", "limit")
 
 
+# is_auction's four cases in words, one constant for the check's clause (checks.CO_AUCTION) and, with PRICE on, the tool
+# text's hold sentence (tools.CLOSE_DESC_V2), so they cannot drift (the Trading Model Researcher, 5 Dec 2026)
+AUCTION_WORDS = "a MOO, MOC, LOC or MKT with tif OPG"
+
+
+def is_auction(order_type, tif=None):
+    """An auction order: a MOO, MOC or LOC, or a MKT with tif OPG (what broker_form sends for a MOO, and what the state and
+    the check's notes call a MOO). It is never held for an entry (act) and the check says so (the Trading Model Researcher,
+    5 Dec 2026: held, a MKT tif OPG would go out after its entry filled, in the session, where IBKR refuses tif OPG)."""
+    t = str(order_type or "").upper()
+    return t in AUCTION_TYPES or (t == "MKT" and str(tif or "").upper() == "OPG")
+# Outside the session, counting by price (Sat 5 Dec 2026; the Trading Model Researcher's count of 6 pre-open refusals of a
+# close_only LMT beside a far-side stop on 3 sleeves, two of them gpt-oss take-profits lost or cut to a sixth). Outside the
+# 09:30 open's session a close_only order next fills at one print (the open, or the close for a MOC or LOC), and it is
+# counted only with the orders that could fill at one same price as it, by their limit and stop prices (span, cover_at);
+# a held or linked exit that the check sends outside the session is counted the same way (paper.close_only_check). Only a
+# LMT, a STP and a TRAIL with IBKR's level have a span; every other order counts at every price, as before (span). In the
+# session the groups stay. TRADER_CO_PRICE=0 in the loop's environment keeps the rule of 6dde545f (groups outside the
+# session too, "a MOO, MOC, LOC or order sent outside the session with your stops and, separately, your limits") and its
+# tool text; a Claude look's tool server gets the loop's value (agent.claude_look).
+_PRICE_DEFAULT = True
+PRICE = {"1": True, "0": False}.get(os.environ.get("TRADER_CO_PRICE", ""), _PRICE_DEFAULT)
+INF = float("inf")
+
+
+class Span(tuple):
+    """(lo, hi): the prices at which an order could fill at one print outside the session; a cover key like a groups set."""
+
+
+EVERY = Span((-INF, INF))
+
+
+def _px(v):
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return None
+    return x if x > 0 and x == x and x != INF else None
+
+
+def span(order_type, action, limit=None, stop=None, trail_stop=None, tif=None):
+    """Span of an order (or a leg) at one print, by its own prices: a buy LMT at L fills at P <= L, a sell at P >= L; a buy
+    STP at S at P >= S, a sell at P <= S; a TRAIL at IBKR's current trail_stop as a STP. EVERY for every other order: a MOO,
+    MOC, LOC, MKT, any order with tif OPG, a stop-limit (STP LMT: once triggered it rests as a limit) and a TRAIL LIMIT,
+    and whenever a price it needs is not known (a TRAIL whose trail_stop IBKR has not given, a TRAIL not yet at the
+    broker). The review of 5 Dec (wf_f67131ce-8e6): so every order the price rule lets go before the open also passes the
+    by-type shrink (co.shrink) at the checks after it; stops on one side always share their far end, limits theirs."""
+    t, buy = str(order_type or "").upper(), str(action or "").upper() == "BUY"
+    if str(tif or "").upper() == "OPG":
+        return EVERY
+    if t == "LMT":
+        p = _px(limit)
+        return EVERY if p is None else Span((-INF, p) if buy else (p, INF))
+    if t == "STP":
+        p = _px(stop)
+    elif t == "TRAIL":
+        p = _px(trail_stop)
+    else:
+        return EVERY
+    return EVERY if p is None else Span((p, INF) if buy else (-INF, p))
+
+
+def reach(order_type, tif="DAY", in_session=True, action=None, limit=None, stop=None, trail_stop=None):
+    """What a new order (or one the check sends) is counted with: in the session, or with PRICE off, its groups (groups());
+    outside the session with PRICE on, its Span by its own prices (span)."""
+    if in_session or not PRICE:
+        return groups(order_type, tif, in_session=in_session)
+    return span(order_type, action, limit, stop, trail_stop, tif)
+
+
+def leg_span(row):
+    """A leg's Span from an order row as the broker (tws _resting/openOrder: order_type, limit, aux, trail_stop) or the
+    ledger (paper.place's row: order_type, limit, aux) gives it; a MOO reaches IBKR as MKT with tif OPG (EVERY)."""
+    return span(row.get("order_type"), row.get("action"), row.get("limit"), row.get("aux"), row.get("trail_stop"),
+                row.get("tif"))
+
+
+def cover_at(legs, sp):
+    """(shares, None): outside the session, the most that legs whose spans share one price with sp (and each other) have
+    left: the max over prices P in sp of the rem of the legs whose span holds P (a leg without a span: EVERY). Spans are
+    closed intervals, so the max is at an end of one of them."""
+    lo, hi = sp
+    sps = [(l.get("span") or EVERY, l["rem"]) for l in legs]
+    pts = {lo, hi} | {x for (a, b), _ in sps for x in (a, b) if lo <= x <= hi}
+    best = 0.0
+    for p in pts:
+        best = max(best, sum(r for (a, b), r in sps if a <= p <= b))
+    return best, None
+
+
 def groups(order_type, tif="DAY", in_session=True):
     """The groups of orders an order can fill together with (DESIGN, Definitions). order_type as the model or IBKR names it
     (a MOO reaches IBKR as MKT with tif OPG). in_session: False for a new order sent outside 09:30-16:00 ET, which then
@@ -54,10 +144,29 @@ def groups(order_type, tif="DAY", in_session=True):
     return frozenset()                                     # MKT in the session
 
 
+# A LMT or a stop checked or sent outside the session counts with stops and with limits alike (groups), whatever its price,
+# so "could fill at the same moment" is not said of it: fable-ml's BUY 25 IBIT LMT 28.80 beside its BUY 50 IBIT STP 30.26 at
+# 09:00 on Fri 4 Dec 2026 could not both fill at one price. The Trading Model Researcher's words (checks.CO_BESIDE_OUT,
+# trader.CO_OUT_NOTE, 4-5 Dec 2026) say what that check or act did at its own moment; the hours are the day's own session
+# (paper._session: 09:30 to paper._close, 13:00 on a half day).
+
+
+def outside_hours(order_type, in_session, close=(16, 0)):
+    """'09:30 to 16:00' for a LMT or a stop type (STOP_TYPES) checked or sent outside the session, which then takes the
+    Researcher's words of 4-5 Dec; None in the session, and for any other type (a MOO, MOC or LOC, and a MKT, keep "could
+    fill at the same moment"). close: (hour, minute) of the day's close, paper._close(day): 13:00 on a half day."""
+    t = str(order_type or "").upper()
+    if in_session or not (t in STOP_TYPES or t == "LMT"):
+        return None
+    return f"09:30 to {int(close[0]):02d}:{int(close[1]):02d}"
+
+
 def cover(legs, grp):
     """(shares, group): what the legs that could fill with an order of groups grp already have left, the largest group
     first. A leg with no group (a working MKT) counts in every group. With no group (a new MKT in the session), only legs
-    with no group and legs whose cancel is pending count (group None)."""
+    with no group and legs whose cancel is pending count (group None). grp a Span (outside the session, PRICE): cover_at."""
+    if isinstance(grp, Span):
+        return cover_at(legs, grp)
     if not grp:
         return sum(l["rem"] for l in legs if l.get("pending") or not l["groups"]), None
     return max(((sum(l["rem"] for l in legs if g in l["groups"] or not l["groups"]), g) for g in sorted(grp)),

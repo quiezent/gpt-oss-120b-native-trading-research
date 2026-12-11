@@ -30,6 +30,7 @@ from tws import Gateway
 ROOT = Path(__file__).resolve().parent
 RUNS = ROOT / "runs"
 LEDGERS = [RUNS / "sleeves.json", RUNS / "fills.jsonl", RUNS / "orders.jsonl", RUNS / "looks.json", RUNS / "notes.json",
+           RUNS / "late_endings.json",     # the late pass's stash (8 Dec 2026), {sleeve: [...]} like notes.json
            RUNS / "live" / "memo.json", RUNS / "live" / "daily.jsonl", RUNS / "live" / "research.jsonl",
            paper.DIVIDENDS]
 START_CASH = 30000.0

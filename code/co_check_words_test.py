@@ -170,11 +170,80 @@ check("an earlier exit that did not cover is no leg: the second covers",
 ledger(pos={"GOOGL": 12})
 t = run([O("GOOGL", "SELL", 12, "STP", True, stop=286.9, tif="GTC"), O("GOOGL", "SELL", 6, "LMT", True, limit=303.8, tif="GTC")],
         now=PRE)
-check("before the open: the limit exit does not cover beside the just-listed stop",
-      "covers it at this check" in line(t, 1) and "does not cover it at this check beside" in line(t, 2), line(t, 2))
+if co.PRICE:   # 5 Dec: before the open the take-profit above the price and the stop below it cannot fill at one price
+    check("before the open (price rule): the limit exit above the price covers beside the just-listed stop below it",
+          "covers it at this check" in line(t, 1) and "covers it at this check: if it fills, it sells 6" in line(t, 2), line(t, 2))
+else:
+    check("before the open: the limit exit does not cover beside the just-listed stop",
+          "covers it at this check" in line(t, 1) and "does not cover it at this check beside" in line(t, 2), line(t, 2))
 t = run([O("GOOGL", "SELL", 12, "STP", True, stop=286.9, tif="GTC"), O("GOOGL", "SELL", 6, "LMT", True, limit=303.8, tif="GTC")],
         now=IN)
 check("in the session: stops and limits are apart, so the limit exit covers", "covers it at this check" in line(t, 2), line(t, 2))
+
+# Fri 4 Dec 2026 (the Trading Model Researcher's words): fable-ml's IBIT at 09:00, 50 short with its BUY 50 STP 30.26 at the
+# broker and a BUY 25 LMT 28.80 close_only: counted beside the stop by the rule (outside the session a LMT or a stop counts with
+# stops and limits alike), not by price, so its line says the rule in place of "could fill at the same moment"
+OUT = (" beside your other close_only orders there that this check counts with it (the check is outside the 09:30 to 16:00 ET "
+       "session; it does not see your submit's cancels, which go before its orders)")
+SAME = " beside your other close_only orders there that could fill at the same moment ("
+STP50 = lambda tif="GTC": GW([rest("tt-cand4-stp", "NVDA", "BUY", 50, "STP", tif=tif)])
+ledger(pos={"NVDA": -50}, refs={"tt-cand4-stp"})
+t = run([O("NVDA", "BUY", 25, "LMT", True, limit=140.0)], STP50(), now=PRE)
+check("4 Dec: before the open, a LMT beside a full stop: the outside-session words in place of 'could fill at the same moment'",
+      ("Your sleeve holds 50 NVDA short; close_only, and your position does not cover it at this check" + OUT
+       + "; no order it could be held for is at the broker or earlier in this list. Account:") in line(t, 1) and SAME not in t,
+      line(t, 1))
+t = run([O("NVDA", "BUY", 50, "STP", True, stop=160.0)], STP50(), now=PRE)
+check("4 Dec: before the open, a stop beside a full stop: the outside-session words too", OUT in line(t, 1) and SAME not in t,
+      line(t, 1))
+t = run([O("NVDA", "BUY", 50, "TRAIL", True, trail_percent=2.0)], STP50(), now=PRE)
+check("4 Dec: before the open, a TRAIL beside a full stop: the outside-session words too", OUT in line(t, 1), line(t, 1))
+t = run([O("NVDA", "BUY", 50, "MOO", True)], STP50(), now=PRE)
+check("4 Dec: a MOO before the open keeps 'could fill at the same moment' and 'not held'",
+      SAME in line(t, 1) and "; a MOO, MOC, LOC or MKT with tif OPG is not held." in line(t, 1) and OUT not in t, line(t, 1))
+t = run([O("NVDA", "BUY", 50, "MKT", True)], STP50(), now=PRE)
+check("4 Dec: a MKT before the open keeps 'could fill at the same moment'", SAME in line(t, 1) and OUT not in t, line(t, 1))
+t = run([O("NVDA", "BUY", 50, "STP", True, stop=160.0)], STP50(), now=IN)
+check("4 Dec: in the session, a stop beside a full stop keeps 'could fill at the same moment'",
+      SAME in line(t, 1) and OUT not in t, line(t, 1))
+ledger(pos={"NVDA": -50}, refs={"tt-cand4-lmt"})
+t = run([O("NVDA", "BUY", 30, "LMT", True, limit=140.0)], GW([rest("tt-cand4-lmt", "NVDA", "BUY", 30, "LMT")]), now=IN)
+check("4 Dec: in the session, a LMT beside limits that leave too little keeps 'could fill at the same moment'",
+      SAME in line(t, 1) and OUT not in t, line(t, 1))
+ledger(pos={"NVDA": -50}, refs={"tt-cand4-stp"})
+t = run([O("NVDA", "BUY", 25, "LMT", True, limit=140.0)], STP50(), now=IN)
+check("4 Dec: the same LMT in the session covers (stops and limits apart)", "covers it at this check" in line(t, 1), line(t, 1))
+ledger(pos={"GOOGL": 12})
+t = run([O("GOOGL", "SELL", 12, "STP", True, stop=286.9, tif="GTC"), O("GOOGL", "SELL", 6, "LMT", True, limit=303.8, tif="GTC")],
+        now=PRE)
+check("4 Dec: the GOOGL limit before the open, beside a just-listed stop of this list: the outside-session words"
+      + (" (price rule: it covers)" if co.PRICE else ""),
+      ("covers it at this check: if it fills" in line(t, 2)) if co.PRICE else (OUT in line(t, 2)), line(t, 2))
+if co.PRICE:   # Sat 5 Dec: before the open a leg counts only if it could fill at one same price as the order
+    ledger(pos={"NVDA": -50}, refs={"tt-cand4-stp"})
+    for leg, label, covers in ((dict(aux=160.0), "a BUY 50 STP 160", True), (dict(trail_stop=160.0), "a BUY 50 TRAIL at 160", True),
+                               (dict(), "a BUY 50 TRAIL with no trail stop from IBKR", False),
+                               (dict(aux=130.0), "a BUY 50 STP 130 (meets the 140 limit at 130-140)", False)):
+        r = rest("tt-cand4-stp", "NVDA", "BUY", 50, "STP" if "aux" in leg else "TRAIL", tif="GTC")
+        r.update(leg)
+        t = run([O("NVDA", "BUY", 25, "LMT", True, limit=140.0)], GW([r]), now=PRE)
+        check(f"5 Dec price rule: before the open a BUY 25 LMT 140 beside {label}: " + ("covers" if covers else "does not cover"),
+              ("covers it at this check: if it fills" in line(t, 1)) if covers else (OUT in line(t, 1)), line(t, 1))
+    t = run([O("NVDA", "BUY", 25, "LMT", True, limit=140.0)], STP50(), now=IN)
+    check("5 Dec price rule: in the session the groups stay (a LMT beside a stop covers)", "covers it at this check" in line(t, 1),
+          line(t, 1))
+ledger()
+for when in (PRE, IN):
+    t = run([O("NVDA", "BUY", 30, "LMT", limit=150), O("NVDA", "SELL", 30, "MKT", True, tif="OPG")], now=when)
+    check("5 Dec: a close_only MKT with tif OPG beside an entry: 'a MOO, MOC or LOC is not held' (act's own test)",
+          "; a MOO, MOC, LOC or MKT with tif OPG is not held." in line(t, 2) and "could be held for" not in line(t, 2), line(t, 2))
+HALF_OUT = OUT.replace("09:30 to 16:00 ET", "09:30 to 13:00 ET")
+ledger(pos={"NVDA": -50}, refs={"tt-cand4-stp"})
+for when, label in ((datetime(2026, 12, 24, 9, 10, tzinfo=checks.ET), "before the open"),
+                    (datetime(2026, 12, 24, 13, 20, tzinfo=checks.ET), "after its 13:00 close")):
+    t = run([O("NVDA", "BUY", 25, "LMT", True, limit=140.0)], STP50(), now=when)
+    check(f"4 Dec: on the half day of Thu 24 Dec, {label}: the session is 09:30 to 13:00 ET",
+          HALF_OUT in line(t, 1) and OUT not in t, line(t, 1))
 
 # 5. a working entry at the broker, its cancel not confirmed
 ledger(refs=set(), asked={"tt-cand4-e1"})
@@ -193,10 +262,10 @@ check("a broker entry (MKT OPG named MOO) and no other sleeve's order; the later
 ledger(pos={})
 t = run([O("NVDA", "BUY", 30, "MOO"), O("NVDA", "SELL", 30, "MOC", True)])
 check("a MOC exit: 'a MOO, MOC or LOC is not held', even with an entry",
-      "does not cover it at this check; a MOO, MOC or LOC is not held. Account:" in line(t, 2), line(t, 2))
+      "does not cover it at this check; a MOO, MOC, LOC or MKT with tif OPG is not held. Account:" in line(t, 2), line(t, 2))
 t = run([O("NVDA", "BUY", 30, "MOO"), O("NVDA", "SELL", 30, "MKT", True, tif="OPG")])
-check("a MKT with tif OPG as the model typed it: held for its entry (act reads the model's type)",
-      "; it could be held for order 1 of this list (BUY 30 NVDA MOO)." in line(t, 2), line(t, 2))
+check("a MKT with tif OPG as the model typed it: not held, as a MOO (co.is_auction, act's own test since 5 Dec)",
+      "; a MOO, MOC, LOC or MKT with tif OPG is not held." in line(t, 2) and "could be held for" not in line(t, 2), line(t, 2))
 
 # 7. the check's broker read failed: C3 for close_only, today's sentence for the others
 ledger(pos={"NVDA": 60})
@@ -287,7 +356,7 @@ ledger()
 for typ in ("MOO", "LOC"):
     extra = {"limit": 150} if typ == "LOC" else {}
     t = run([O("NVDA", "BUY", 30, "MOO"), O("NVDA", "SELL", 30, typ, True, **extra)])
-    check(f"a {typ} exit: not held", "; a MOO, MOC or LOC is not held." in line(t, 2), line(t, 2))
+    check(f"a {typ} exit: not held", "; a MOO, MOC, LOC or MKT with tif OPG is not held." in line(t, 2), line(t, 2))
 ledger(pos={"MU": 10}, refs={"tt-cand4-old"})
 t = run([O("MU", "SELL", 10, "STP", True, stop=680)],
         GW([rest("tt-cand4-old", "MU", "SELL", 10, "STP"), rest("tt-cand4-e9", "MU", "BUY", 5, "LMT")]))

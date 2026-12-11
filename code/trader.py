@@ -70,6 +70,11 @@ PREOPEN_OH = "Orders you submit now work from the 09:30 open; a LMT order marked
 DELAYED = "prices are delayed about 15 minutes."               # in live.py's in-session date line
 OH_ANCHOR = "(at the close; LOC needs limit)."                 # the order-types sentence of the system text
 OH_CLAUSE = "A LMT order may also be marked outside_hours to work before the open and after the close."
+# act's note for a close_only LMT or stop not sent outside the session (co.outside_hours): the Trading Model Researcher's
+# words of 5 Dec 2026. It gives the rule's own arithmetic, not a description of what is counted: room = max(0, |h| - c),
+# co.room's figure for this order's groups beside the same legs (c is co.fits' count), and q the order's size; q > room.
+CO_OUT_NOTE = ("and outside the {hours} ET session the close_only orders counted with it leave room for {room} of its {q} "
+               "shares, ")
 LAST_LOOK_FIRST = {"night": "This is your last look today.",
                    "weekend": "This is your last look today and the last before the weekend.",
                    "holiday": "This is your last look today and the last before a market holiday.",
@@ -848,7 +853,8 @@ def account_text(world, data, d, feats, header=None, live=None, book=False, cash
     return render_account(st, feats, header, live, getattr(world, "MAX_GROSS", None), book=line, shock=shock,
                           cash_clause=cash_clause, account=account, log=getattr(world, "log", None),
                           own_limit=look_limit(getattr(world, "OWN_LIMIT", None)),
-                          fill_position=FILL_POSITION, range_line=rng, premarket=getattr(world, "PREMARKET", None)), st
+                          fill_position=FILL_POSITION, range_line=rng, premarket=getattr(world, "PREMARKET", None),
+                          limit15=getattr(world, "LIMIT15", None) if getattr(world, "TEXT", "A") == "B" else None), st
 
 
 # Whether the sleeve's own exposure limit is worked out for it at each look: the state's limit line (own_limit.state_line,
@@ -997,7 +1003,7 @@ def margin_warning(a, st, mine):
 
 
 def render_account(st, feats, header, live=None, max_gross=2.0, book=None, shock=None, cash_clause=False, account=None,
-                   log=None, own_limit=None, fill_position=False, range_line=None, premarket=None):
+                   log=None, own_limit=None, fill_position=False, range_line=None, premarket=None, limit15=None):
     """The account part of a look's state text from a state dict (world.state(): value, cash, gross, net, beta_net,
     positions, orders with cancel_pending, events). Callable on a stored look file's "state" for replays. book: the
     book_risk() line, shown after the per-position risk lines. shock: shock_rule()'s line, after the margin line.
@@ -1008,7 +1014,8 @@ def render_account(st, feats, header, live=None, max_gross=2.0, book=None, shock
     after the sleeve-value line, and own_limit.ACCOUNT_SENTENCE at the end of the account line when that line carries
     figures; None, the default, is the text as before. fill_position: each fill line ends with the sleeve's position
     now (fill_position_note); False, the default, is the text as before. range_line: book_range()'s line, on its own line
-    after the open orders (Week 7); None, the default, is the text as before."""
+    after the open orders (Week 7); None, the default, is the text as before. limit15: limit15.line()'s text (8 Dec), on
+    its own line straight after the open orders, with or without any; None, the default, is the text as before."""
     class _W:
         MAX_GROSS = max_gross
     world = _W
@@ -1105,6 +1112,8 @@ def render_account(st, feats, header, live=None, max_gross=2.0, book=None, shock
                 lines.append("  (A close_only order can also be CANCEL-PENDING because the close_only check cancelled it.)")   # them)
     else:
         lines.append("Open orders: none.")
+    if limit15:                             # IBKR's 15-order limit and the account's sides near it (limit15.py)
+        lines.append(limit15)
     if range_line:
         lines.append(range_line)
     # gpt-oss adds listed fills to positions that already hold them: 13 of its 16 oversized exits, 26 Oct to 2 Nov ("increase from 20 to 40")
@@ -1367,6 +1376,7 @@ class PaperWorld:
     OWN_LIMIT = None   # __init__ sets the sleeve's own_limit_of(meta)
     OUTSIDE_HOURS = False   # Week 8: live.py sets the sleeve's outside_hours_of(meta)
     PREMARKET = None   # Week 8: live.py sets {"rows", "today"} for a sleeve with "premarket" at a look before the open
+    LIMIT15 = None     # 8 Dec: live.py sets the look's 15-order line (limit15.read), shown to text B sleeves
 
     def symbols_in_play(self):
         b = self.paper.book(self.sleeve)
@@ -1474,6 +1484,25 @@ class PaperWorld:
         finally:
             self.paper = real
 
+    def _ibkr_reasons(self, notes, bare):
+        """IBKR's own text after a refusal it answered with a bare status (the Trading Model Researcher, 8 Dec 2026: act's
+        bare "Inactive" carries IBKR's text verbatim when it is readable). 130 of the 195 Inactive placements from 30 Nov to
+        8 Dec came back with no text, though IBKR's reason (its 201, the 15-order limit) arrives a moment after the status.
+        So after the orders are placed, client 10's orders are read once and each such note gets its order's messages
+        (IBKR's coded errors, "201: ...", and its own rejectReason and warningText; the Gateway puts no note of its own in
+        an orders() row, the review of 8 Dec), else its completed status, after the status, as a refusal with text always
+        had. A failed read, or no text yet, leaves the note as it was."""
+        try:
+            _time.sleep(1)
+            rows = {x.get("ref"): x for x in self.gw.orders() if x.get("ref")}
+        except Exception:                       # noqa: BLE001 - the reason is a fact we add when we can, never a failure
+            return
+        for i, ref, head in bare:
+            x = rows.get(ref) or {}
+            text = "; ".join(str(m) for m in (x.get("messages") or [])) or x.get("completed_status")
+            if text:
+                notes[i] = f"{head} {text}"
+
     def _act(self, call, notes):
         for ref in call.get("cancel", []):
             r = self.paper.cancel(self.gw, self.sleeve, str(ref))
@@ -1533,6 +1562,7 @@ class PaperWorld:
         mark = {s: (px.get(s) or p["avg_cost"]) for s, p in b["positions"].items()}
         nav = b["cash"] + sum(q * mark[s] for s, q in pos.items())
         held, echoes = dict(pos), []            # the book before this submit's orders, for the echo
+        bare = []                               # refusals IBKR answered with a status and no text (_ibkr_reasons)
         now_pos, sent_syms = dict(pos), set()   # close_only: the position counting fills, re-read after an order in the
         self.act_stage = "placing"
         for k_o, o in enumerate(orders):        # same symbol was sent earlier in this submit (an entry and its stop)
@@ -1616,6 +1646,7 @@ class PaperWorld:
                 if o.get("close_only") and v2:
                     legs.setdefault((o["symbol"], o["action"]), []).append(
                         {"ref": r.get("ref"), "rem": float(o["quantity"]), "groups": co.groups(o["type"], o["tif"]),
+                         "span": co.span(o["type"], o["action"], o.get("limit"), o.get("stop"), tif=o["tif"]),
                          "pending": False, "key": ("~", len(placed))})
                 elif o.get("close_only"):
                     covered[(o["symbol"], o["action"])] = covered.get((o["symbol"], o["action"]), 0.0) + o["quantity"]
@@ -1623,6 +1654,8 @@ class PaperWorld:
                     placed.append((r.get("ref"), o))
             if refused:                         # None: an error before any status (so far always 321)
                 notes.append(f"{o['action']} {o['quantity']} {o['symbol']} {o['type']}: {status or 'refused'} {msg}".strip())
+                if not msg and r.get("ref") and status in ("Cancelled", "Inactive", "ApiCancelled"):
+                    bare.append((len(notes) - 1, r["ref"], notes[-1]))
             # The echo only for an order the broker accepted, so it stays a fact about a real order; a refused one has its
             # refusal note above (review, 15 Nov).
             if not refused and getattr(self, "TEXT", "B") == "B":
@@ -1635,6 +1668,8 @@ class PaperWorld:
                 if e:
                     echoes.append(e)
         self.act_at, self.act_stage = None, "notes"   # every decided order has been handled
+        if bare:
+            self._ibkr_reasons(notes, bare)
         notes += echoes                        # refusals keep their place; the echoes follow, in the order sent
         self.paper.add_notes(self.sleeve, notes)
         self._notes_added, self.act_stage = True, "after placing"
@@ -1666,6 +1701,7 @@ class PaperWorld:
         for w in self.paper.close_only_working(self.gw, self.sleeve, open_rows=open_rows):
             legs.setdefault((w["symbol"], w["action"]), []).append(
                 {"ref": w["ref"], "rem": self.paper._left(w), "groups": co.groups(w.get("order_type"), w.get("tif")),
+                 "span": co.leg_span(w),
                  "pending": w.get("status") == "PendingCancel" or w["ref"] in asked, "key": ("", 0)})
         return open_rows, legs
 
@@ -1690,13 +1726,15 @@ class PaperWorld:
                           f"({type(e).__name__}: {str(e)[:120]})")
         h = now_pos.get(s, 0)
         ents = self._co_entries(o, s, open_rows, placed, unread)
-        holdable = ents and o["type"] not in co.AUCTION_TYPES
+        holdable = ents and not co.is_auction(o["type"], o["tif"])
         if co_err is not None:                  # the orders or fills not read: held with no E or H (P 0; the third
             if holdable:                        # review of 25 Nov: H from an unsynced book could count another order)
                 return self._co_hold(o, s, h, ents, notes, quotes, placed, exact=False)
             notes.append(f"{tag} (close_only) not sent: {co_err}")
             return True
-        grp = co.groups(o["type"], o["tif"], in_session=self.paper._session(self.paper._now()))
+        now = self.paper._now()
+        ins = self.paper._session(now)
+        grp = co.reach(o["type"], o["tif"], ins, o["action"], o.get("limit"), o.get("stop"))   # a Span outside (5 Dec)
         ok, why, c, g = co.fits(o["quantity"], h, o["action"], legs.get((s, o["action"]), []), grp)
         if ok:
             return False
@@ -1706,8 +1744,11 @@ class PaperWorld:
             notes.append(f"{tag} (close_only) not sent: your position in {s} is {h:+g} counting fills so far, so it would "
                          + ("open a position" if not h else "add to it"))
         else:                                   # one wording for every group (the Researcher, 20 Nov: two labels were wrong)
+            hrs = co.outside_hours(o["type"], ins, self.paper._close(now.date())) if c > co.EPS else None
             notes.append(f"{tag} (close_only) not sent: your position in {s} is {h:+g} counting fills so far, "
-                         + (f"and your close_only orders there that could fill with it already cover {co.fmt(c)}, "
+                         + ((CO_OUT_NOTE.format(hours=hrs, room=co.fmt(max(0.0, abs(h) - c)), q=co.fmt(o["quantity"]))
+                             if hrs else
+                             f"and your close_only orders there that could fill with it already cover {co.fmt(c)}, ")
                             if c > co.EPS else "")
                          + "so it would close more than you hold")
         return True

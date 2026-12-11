@@ -30,6 +30,7 @@ import argparse
 import collections
 import concurrent.futures
 import contextlib
+import functools
 import json
 import os
 import re
@@ -38,6 +39,7 @@ import sys
 import threading
 import time
 import traceback
+import weakref
 from datetime import date, datetime, timedelta
 from datetime import time as dtime
 from pathlib import Path
@@ -53,6 +55,7 @@ import dividends
 import inkling
 import ml_tools
 import paper
+import limit15
 import premarket
 import rates
 import regime
@@ -200,8 +203,9 @@ def sessions_left(today):
 
 
 def gateway():
+    """Client 10, behind Relinked: every call reconnects first if an earlier one left the session closed (8 Dec)."""
     from tws import Gateway
-    return Gateway("trader-training", timeout=30)
+    return Relinked(Gateway("trader-training", timeout=30))
 
 
 _whatif_off = []   # logged once a process when the framework has no what-ifs
@@ -579,7 +583,7 @@ def warm_outside(now=None, popen=subprocess.Popen):
     """Start warm_outside.py in the background once the forecasts are computed: before the first look it scores the
     names outside ML2's cached universe (recently asked, then the broad universe) with the look's own functions, so a
     look reads them at once instead of scoring them inside its time cap (Clayton, 9 Nov: "a major issue"; a fix for
-    every ML sleeve, Base + ML2.2 included, 9 Nov 13:00 UTC+8). Only on a trading day with a sleeve that has the tool,
+    every ML sleeve, Base + ML2.2 included, 9 Nov 13:00 MYT). Only on a trading day with a sleeve that has the tool,
     never two at once; never blocks or raises."""
     global WARM, WARM_T
     try:
@@ -1588,6 +1592,7 @@ def _look(dry_run=False, only=None):
         reconcile(gw)
         if not dry_run:                     # close_only orders the position no longer covers (Clayton, 17 Nov): cancelled
             co_all(gw, sleeves, rows=co_rows)   # now, newest first, so this look's state shows it and the note says why
+            relink(gw, "look", force=True)              # a cancel's open-orders lookup that timed out drops the session (relink)
         specs = tools.available(gw)
         at_slot = datetime.combine(today, slot, tzinfo=ET) if slot is not None else now   # the scheduled look (review)
         # Thu 3 Dec (checks.QUOTE_WORDS): the look's quote reads on client 10 are kept with their read time for the
@@ -1605,7 +1610,8 @@ def _look(dry_run=False, only=None):
                         names |= set(paper.book(name)["positions"])
                 pm_rows = premarket.fetch(gw, names, today)
                 log(f"pre-market quotes: {len(pm_rows)} rows, "
-                    f"{sum(1 for r in pm_rows.values() if premarket.trade_today(r, today))} with a trade today, "
+                    f"{sum(1 for r in pm_rows.values() if premarket.trade_today(r, today))} with a pre-market trade "
+                    f"(from 20:00 ET the day before), "
                     f"futures {premarket.front_month(today)}, {time.time() - t0:.0f}s")
             except Exception:               # noqa: BLE001
                 pm_rows = None
@@ -1653,12 +1659,23 @@ def _look(dry_run=False, only=None):
                 acct_info["unheld"] = unheld_gross(acct_link, data, d, live, gw)   # books the fills since the look's
             acct_info["total"] = sleeves_total(data, d, live)   # sync first (24 Nov), so the total counts them too
 
+        # The 15-order line (8 Dec; the Trading Model Researcher's words of 7 Dec): one read of every client's open orders
+        # on client 10, here, before any sleeve's state, so every sleeve of this look sees the same figures and the read's
+        # own time. A failed read gives the line's "could not be read" ending and is logged; the look goes on.
+        if limit15.fix_loaded():            # the Researcher's condition: only on a tws that drops a stray-ended read
+            limit_text, limit_rec = limit15.read(gw, log, now=lambda: datetime.now(ET))
+            relink(gw, "look", force=True)              # a read that timed out drops the session: the sleeves' states need it (relink)
+        else:
+            limit_text, limit_rec = None, {"held": "this process's tws has no drop-on-timeout fix (tws.gateway.UNTAGGED)"}
+            log("15-order line held: this process's tws does not drop the session after an unanswered read")
+
         def build(name, meta, orders=None):
             world = trader.PaperWorld(gw if orders is None else OrdersAt(gw, orders), name, data)   # catch_up's orders
             world.dry_run, world.log = dry_run, log
             world.OWN_LIMIT = trader.own_limit_of(meta)     # the look-start settings, as the system text, check and record
             world.RANGE_LINE = range_line_of(meta)          # Week 7: the range line, sleeves.json "range_line"
             world.OUTSIDE_HOURS = outside_hours_of(meta)    # Week 8: the order field (act refuses it without the switch)
+            world.LIMIT15 = limit_text                      # 8 Dec: the 15-order line, text B (trader.account_text)
             hdr = sleeve_header(header, meta, at_slot, today, session)
             if pm_rows is not None and premarket_of(meta):
                 missing = [s for s in paper.book(name)["positions"] if s not in pm_rows]
@@ -1670,6 +1687,8 @@ def _look(dry_run=False, only=None):
                 world.ACCOUNT = acct_info
             text, st, feats = trader.state_text(world, data, d, header=hdr, live=live, book=bool(meta.get("risk_line")),
                                                 cash_clause=trader.text_of(meta) == "B")   # Clayton, 14 Nov: text B only
+            if trader.text_of(meta) == "B":
+                st["limit15"] = limit_rec                   # the read behind the 15-order line, for the record
             if trader.text_of(meta) == "B" and (link is not None or claude_checks):
                 try:                        # a failure costs this sleeve's check tool, never the look
                     check_ctxs[name] = checks.context(st, feats, live, n_all, len(sleeves), sleeve=name,
@@ -1715,6 +1734,7 @@ def _look(dry_run=False, only=None):
         for name, meta in sleeves.items():
             if meta["model"].startswith("claude-"):
                 try:                        # an error costs this sleeve's look only
+                    relink(gw, name, force=True)
                     snap = catch_up(name)   # 24 Nov: the Claude sleeves' states are built here, before the threads
                     world, text, st, system, rows, sp = build(name, meta, snap)
                 except Exception:
@@ -1743,6 +1763,7 @@ def _look(dry_run=False, only=None):
         def run_gptoss(k, name, meta):
             try:                            # an error here costs this sleeve's look only: the rest go on, and the Claude
                 with ledger:                # orders below are still placed. Each gpt-oss sleeve sees its book as of its
+                    relink(gw, name, force=True)        # an earlier sleeve's failed read may have dropped the shared session
                     snap = catch_up(name)   # own state (at 09:30 the opening fills arrived after the state was built and
                     world, text, st, system, rows, sp = build(name, meta, snap)   # 7 orders were sent again); 24 Nov:
                                             # the first sleeve too (k 0), not only those after it
@@ -1784,6 +1805,7 @@ def _look(dry_run=False, only=None):
                                                                       context=look_ctx, book=st.get("book"))
                 if call and not dry_run:
                     with ledger:
+                        relink(gw, name, force=True)    # the session may have dropped while this sleeve sampled
                         act_mark = paper.now_iso()
                         notes = world.act(call)
                         acted = True
@@ -1812,10 +1834,11 @@ def _look(dry_run=False, only=None):
             with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(GPTOSS_LANES, len(gptoss_jobs))),
                                                        thread_name_prefix="gptoss") as pool:
                 futs = [pool.submit(run_gptoss, k, name, meta) for k, (name, meta) in enumerate(gptoss_jobs)]
-                _CO_GUARD["tick"] = datetime.now(ET)    # the first check a minute in, after the sleeves built their states
+                _CO_GUARD["last"] = datetime.now(ET)    # the first check a minute in, after the sleeves built their states
                 while co.V2 and not dry_run:        # close_only v2.1: the check about once a minute while the sleeves run
                     if not concurrent.futures.wait(futs, timeout=20).not_done:
                         break
+                    relink(gw, "close_only check", force=True)
                     close_only_tick(gw, ledger, datetime.now(ET), dry_run)
                 for (name, _), f in zip(gptoss_jobs, futs):
                     try:
@@ -2025,6 +2048,163 @@ def evening_sync():
     log(f"evening fill sync: {n} new fills booked")
 
 
+# The late pass (paper.late_pass; Tue 8 Dec 2026, the Trading Model Researcher's choice (a)). "late" runs at 23:50 ET on any
+# evening when that day or the next is a trading day: Friday's endings then reach Monday's first look, and Sunday's, from
+# IBKR's 21:00 ET session, reach Monday's. It starts by 23:56, so one try (two reads at the Gateway's 30 s timeout) ends
+# before IBKR clears the day's completed orders and executions at 00:00 ET. "early" runs from 08:40 ET on any day that is or
+# follows a trading day: after the Gateway's 05:00 restart, whose client-0 rows it reads. Its window runs to 09:25, the
+# 09:00 look's own (WINDOW): late_tick runs before the day's jobs in each loop pass, so a refresh still running at 08:55
+# delays it to just before the 09:00 look rather than losing it (the review of 8 Dec). Each is tried again every 2 minutes
+# within its window until one try succeeds; a window that passes without one is logged once. Neither comes near 04:55-05:15.
+LATE_JOBS = {"late": ("evening", dtime(23, 50), dtime(23, 56)), "early": ("morning", dtime(8, 40), dtime(9, 25))}
+LATE_RETRY = timedelta(minutes=2)
+
+
+def late_day(name, d):
+    """Whether late pass job `name` runs on date d: "late" when d or the next day is a trading day, "early" when d or the
+    day before is."""
+    other = d + timedelta(days=1) if name == "late" else d - timedelta(days=1)
+    return trading_day(d) or trading_day(other)
+
+
+def late_due(name, now):
+    """Whether late pass job `name` may start at `now` (ET): its day rule and its start window."""
+    _, start, end = LATE_JOBS[name]
+    return late_day(name, now.date()) and start <= now.time() < end
+
+
+def late_job(kind):
+    """One late pass on client 10's own connection (the loop's thread, never during a look). A failure is logged by run_job
+    and tried again within the window."""
+    with gateway() as gw:
+        if kind == "morning" and not hasattr(gw, "unbound_orders"):     # tws before a1a4c97 (8 Dec): nothing to read
+            log("late pass (morning) skipped: this process's tws has no unbound_orders")
+            return
+        row = paper.late_pass(gw, kind)
+    n = sum(row["stashed"].values())
+    log(f"late pass ({kind}): {row['rows']} orders read, {n} endings stashed for the next look"
+        + (f" ({', '.join(f'{k} {v}' for k, v in sorted(row['stashed'].items()))})" if n else "")
+        + (f"; {row['fills_booked']} new fills booked" if row["fills_booked"] is not None else ""))
+
+
+_RELINK = threading.Lock()
+RELINK_BACKOFF = 15.0     # s after a failed reconnect before a call tries again (a real outage: calls fail fast with 504)
+_RELINK_FAILED = weakref.WeakKeyDictionary()   # Gateway -> time.monotonic() of its last failed reconnect; an entry goes
+                                               # with its Gateway (the review of 8 Dec: keyed by id(), a new Gateway at a
+                                               # freed one's address inherited its back-off)
+
+
+def relink(gw, who, force=False):
+    """Reconnect a client-10 Gateway whose session is down, once, before the next call. From tws 621578c (the TWS Gateway
+    Owner, 8 Dec), a read of the open, all-open or completed orders or the positions that ends without its end message (a
+    timeout) closes the session, and every later call raises 504 until gw.connect(), so a late answer can never complete a
+    later read; a real link drop does the same. Without this, one failed read would cost every later step on that Gateway:
+    a look's later sleeves, and in a close_only pass the later sleeves' held exits (noted as refused and never sent again)
+    and cancels (marked tried). One thread reconnects; the others find it connected. After a failed reconnect none is tried
+    for RELINK_BACKOFF s on that Gateway by a wrapped call, so a real outage costs each call its fast 504, not a 30 s
+    handshake; force (the look's own points: its start, each sleeve's state and act, each close_only check) always tries,
+    so one failed try never leaves a healthy Gateway unused (the review of 8 Dec). True when connected (or a Gateway that
+    does not say); False, logged, when down and not reconnected. Never raises."""
+    raw = gw._gw if isinstance(gw, Relinked) else gw    # a Relinked wrapper's Gateway (isinstance: an object that answers
+                                                         # any attribute, as a test fake can, must not be unwrapped)
+    try:
+        if getattr(raw, "connected", True):
+            return True
+        with _RELINK:
+            if getattr(raw, "connected", True):
+                return True
+            failed = _relink_failed(raw)
+            if not force and failed is not None and time.monotonic() - failed < RELINK_BACKOFF:
+                return False
+            try:
+                raw.connect()
+            except Exception:
+                _relink_mark(raw, time.monotonic())
+                raise
+            _relink_mark(raw, None)
+        log(f"{who}: client 10's session was down; reconnected")
+        return True
+    except Exception as e:                  # noqa: BLE001
+        log(f"{who}: client 10's session was down and did not reconnect ({type(e).__name__}: {str(e)[:160]})")
+        return False
+
+
+def _relink_failed(raw):
+    try:
+        return _RELINK_FAILED.get(raw)
+    except TypeError:                       # not weak-referenceable: no back-off
+        return None
+
+
+def _relink_mark(raw, t):
+    try:
+        if t is None:
+            _RELINK_FAILED.pop(raw, None)
+        else:
+            _RELINK_FAILED[raw] = t
+    except TypeError:
+        pass
+
+
+class Relinked:
+    """A client-10 Gateway whose every public method call first runs relink, so no call inherits a session that an earlier
+    call (this thread's or another's) left closed (the relink review of 8 Dec, wf_6c62e91c-1a3: with six fixed points, one
+    timed-out lookup in a close_only pass cost every later sleeve's held exit and cancel in that pass). A call that itself
+    times out still fails as before. Attribute reads, writes and deletes go to the Gateway (checks.Link sets its timeout,
+    QuoteCache attaches and detaches its quotes); connect and close are passed through as they are."""
+    _PASS = ("connect", "close")
+
+    def __init__(self, gw):
+        object.__setattr__(self, "_gw", gw)
+
+    def __getattr__(self, name):
+        v = getattr(self._gw, name)
+        if name.startswith("_") or name in self._PASS or not callable(v):
+            return v
+        gw = self._gw
+
+        @functools.wraps(v)
+        def call(*a, **k):
+            relink(gw, f"{name}()")
+            return v(*a, **k)
+        return call
+
+    def __setattr__(self, name, value):
+        setattr(self._gw, name, value)
+
+    def __delattr__(self, name):
+        delattr(self._gw, name)
+
+    def __enter__(self):
+        self._gw.__enter__()
+        return self
+
+    def __exit__(self, *exc):
+        return self._gw.__exit__(*exc)
+
+
+def late_tick(now, done, tried):
+    """The loop's late pass jobs at `now`: each one due (late_due), not done today and not tried in the last LATE_RETRY,
+    runs once; a success is marked done (done.json), so a restart never runs it twice. A window this process saw open that
+    passes without a success is logged once. Never raises (run_job)."""
+    for name, (kind, _, end) in LATE_JOBS.items():
+        key = (now.date().isoformat(), name)
+        if key in done or not late_day(name, now.date()):
+            continue
+        if now.time() >= end:           # a miss is said once, and only by a process that saw the window open (a restart
+            if (key, "seen") in tried and (key, "missed") not in tried:     # after it says nothing)
+                tried[(key, "missed")] = now
+                log(f"late pass ({kind}) not run in its window (to {end:%H:%M} ET): its endings wait for the next pass")
+            continue
+        tried.setdefault((key, "seen"), now)
+        if not late_due(name, now) or now - tried.get(key, now - timedelta(hours=1)) < LATE_RETRY:
+            continue
+        tried[key] = now
+        log(f"{name} starting")
+        if run_job(name, late_job, kind):
+            mark_done(done, key)
+
+
 def run_job(name, fn, *a):
     try:
         fn(*a)
@@ -2097,7 +2277,10 @@ def close_only_guard(now):
     after another order closed the position between looks). During the session, about once a minute, and only while some
     sleeve placed a close_only order in the last 10 days: sync client 10's fills and cancel the close_only orders each such
     sleeve's position no longer covers (paper.close_only_excess). It runs in the loop's own thread between jobs, so never
-    during a look. A failure is logged once an hour and costs nothing else."""
+    during a look. A failure is logged once an hour and costs nothing else. The stamp (5 Dec: "at intervals of a minute or
+    more") is when the check begins: everything from the call (reads, connection) is counted, and no file is read
+    between the stamp and the check."""
+    t0 = time.perf_counter()             # perf_counter: time.monotonic steps in ~15.6 ms on Windows (the re-check of 5 Dec)
     if not guard_window(now):
         return
     last = _CO_GUARD.get("last")
@@ -2105,10 +2288,15 @@ def close_only_guard(now):
         return
     _CO_GUARD["last"] = now
     try:
-        names = [n for n in paper.close_only_recent() if n in paper.sleeves()]
+        sl = paper.sleeves()
+        names = [n for n in paper.close_only_recent() if n in sl]
         if not names:
             return
         with gateway() as gw:
+            at = now + timedelta(seconds=time.perf_counter() - t0)
+            if not guard_window(at, sleeves=sl):     # connected after the window's end (5 Dec): no check; the lineup
+                return                               # already read, so no read stalls between the stamp and the check
+            _CO_GUARD["last"] = at               # when the check begins (5 Dec)
             if co.V2:                                 # v2.1 (DESIGN C): the broker's orders first, then the fills
                 co_all(gw, names, fail_log=lambda m: _co_fail(now, m))
             else:
@@ -2124,17 +2312,21 @@ def close_only_tick(gw, lock, now, dry_run=False):
     look left its full-size stop working until the look ended): about once a minute in the session, on the look's own
     client-10 connection, under the look's ledger lock (the sleeves' state builds and acts take it too, so a check never
     runs inside one). Off with close_only.V2 off, in a dry run, and outside the session. Never raises."""
+    t0 = time.perf_counter()                # everything from the call is counted in the stamp (5 Dec)
     if dry_run or not co.V2 or not guard_window(now):
         return
-    last = _CO_GUARD.get("tick")
-    if last is not None and (now - last).total_seconds() < 60:
+    last = _CO_GUARD.get("last")        # one stamp with the guard between looks (5 Dec: the tool text says "at intervals
+    if last is not None and (now - last).total_seconds() < 60:      # of a minute or more")
         return
-    _CO_GUARD["tick"] = now
+    _CO_GUARD["last"] = now
     try:
-        names = [n for n in paper.close_only_recent() if n in paper.sleeves()]
+        sl = paper.sleeves()
+        names = [n for n in paper.close_only_recent() if n in sl]
         if not names:
             return
         with lock:
+            _CO_GUARD["last"] = now + timedelta(seconds=time.perf_counter() - t0)   # when it begins, after its reads and the
+                                                                                # lock wait (5 Dec)
             co_all(gw, names, fail_log=lambda m: _co_fail(now, m))
     except Exception:                                 # noqa: BLE001
         _co_fail(now, "close_only check during the look failed: " + traceback.format_exc()[-300:])
@@ -2168,6 +2360,8 @@ def _co_fail(now, msg):
 
 def loop():
     log(f"live loop started: {code_line()}")
+    _CO_GUARD["last"] = datetime.now(ET)    # its first close_only check a minute in: the stamp lives in memory, and the last
+                                            # loop's last check came before it exited (the re-check of 5 Dec, a restart)
     for path in marker_files():                       # no look runs yet in this process: a marker whose process is dead, is
         try:                                          # this process (a reused pid) or names none is stale; one of another
             pid, stale = marker_pid(path)             # live process (a dry run, another loop) is left alone
@@ -2195,6 +2389,7 @@ def loop():
     mac = {}                                          # the intraday macro rebuild's state (ML2.2)
     sleeves_said = {}                                 # when an unreadable sleeves.json was last logged
     while not STOP.exists():
+        late_tick(datetime.now(ET), done, tried)     # the late pass, on evenings and mornings around trading days
         now = datetime.now(ET)
         if trading_day(now.date()):
             for name, (h, m) in JOBS:
@@ -2237,7 +2432,9 @@ def loop():
                     break                         # a look took time: the next job is judged on a fresh clock (review, 20 Nov)
             macro_intraday(mac)
             compute_retry()                           # a version whose morning compute failed, again, alone (never raises)
-            close_only_guard(now)                     # close_only orders between looks, about once a minute (never raises)
+            close_only_guard(datetime.now(ET))        # close_only orders between looks (never raises); the time it is
+                                                      # called, not the pass's start, which a book job may have left
+                                                      # minutes behind (the re-check of 5 Dec: 22 s apart after a refresh)
         warm_poll()                                   # logs the outside-name warm-up's summary once it ends
         try:                                          # no look runs here: this process's own marker, if end_marker could
             if own_marker().exists():                 # not remove it (another handle held it open, on Windows), goes now;
@@ -2253,9 +2450,11 @@ def main():
     ap.add_argument("--look", action="store_true", help="one look now")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--only", nargs="*")
-    ap.add_argument("--job", choices=["refresh", "record", "macro", "sync"])
+    ap.add_argument("--job", choices=["refresh", "record", "macro", "sync", "late", "early"])
     a = ap.parse_args()
-    if a.job:
+    if a.job in LATE_JOBS:
+        late_job(LATE_JOBS[a.job][0])
+    elif a.job:
         {"refresh": refresh, "record": record, "macro": macro_rebuild, "sync": evening_sync}[a.job]()
     elif a.look:
         look(a.dry_run, a.only)

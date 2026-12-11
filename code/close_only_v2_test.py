@@ -316,6 +316,148 @@ check("(j) a 100 TRAIL beside the 100 stop is not sent (stops count together)", 
     "orders there that could fill with it already cover 100" in x for x in notes), notes)
 notes_now()
 
+# (j2) Fri 4 Dec 2026 (the Trading Model Researcher's words): fable-ml's IBIT, a buy limit under a full buy stop, sent before
+# the open: not sent by the rule (outside the session a LMT or stop counts with stops and limits alike), not by price, so the
+# note gives the rule's arithmetic (the Researcher, 5 Dec: the room the counted orders leave, not a list of what is counted)
+RULE = ("counting fills so far, and outside the 09:30 to 16:00 ET session the close_only orders counted with it leave room for "
+        "{room} of its {q} shares, so it would close more than you hold")
+# (5 Dec, close_only.PRICE: the limit at 115 overlaps the 110 stop, so under the price rule too it is counted with the stop)
+for typ, extra in (("LMT", {"limit": 115.0}), ("STP", {"stop": 120.0}), ("TRAIL", {})):
+    gw = fresh(-50, at=(9, 0))
+    world(gw).act({"place": [O("BUY", 50, "STP")], "cancel": []})
+    notes = world(gw).act({"place": [O("BUY", 25, typ, **extra)], "cancel": []})
+    check(f"(j2) 09:00: a BUY 25 {typ} close beside the full 50 stop is not sent; the note gives the outside-session rule",
+          len(gw.placed) == 1 and any("(close_only) not sent: your position in X is -50 " + RULE.format(room=0, q=25) in x
+                                      for x in notes) and not any("could fill with it" in x for x in notes), notes)
+    notes_now()
+# both groups (the Researcher, 4 Dec: the larger count, not every leg's sum): 50 short, BUY 30 STP and BUY 20 LMT at the
+# broker, sent in the session (each fits its own group); before the open a BUY 25 LMT counts 30 (stops) and 20 (limits)
+gw = fresh(-50)
+world(gw).act({"place": [O("BUY", 30, "STP"), O("BUY", 20, "LMT", limit=90.0)], "cancel": []})
+sent = len(gw.placed)
+CLOCK[0] = datetime(2026, 11, 24, 9, 0, tzinfo=paper.ET)
+notes = world(gw).act({"place": [O("BUY", 25, "LMT", limit=115.0)], "cancel": []})
+check("(j2) stops 30 and limits 20 at the broker: before the open a BUY 25 LMT is not sent; 'room for 20 of its 25 shares'",
+      sent == 2 and len(gw.placed) == 2 and any("is -50 " + RULE.format(room=20, q=25) in x for x in notes), (sent, notes))
+notes_now()
+# an auction leg counts in both groups (the Researcher, 4 Dec: "MOO, MOC or LOC" named): 50 long, one 09:00 submit of SELL 50
+# MOO close_only, then SELL 20 LMT close_only: the MOO goes, the LMT is not sent, "room for 0 of its 20 shares"
+gw = fresh(50, at=(9, 0))
+notes = world(gw).act({"place": [O("SELL", 50, "MOO", tif="DAY"), O("SELL", 20, "LMT", limit=110.0)], "cancel": []})
+check("(j2) a MOO close goes and a LMT close after it in the same 09:00 submit is not sent; the MOO is in the larger count",
+      len(gw.placed) == 1 and any("is +50 " + RULE.format(room=0, q=20) in x for x in notes), notes)
+notes_now()
+# the review of 5 Dec (wf_89008056-647, finding 1): a LMT leg with tif OPG is in each count (co.groups: both), so on -100 with
+# BUY 40 STP and BUY 40 LMT OPG out at 09:10 the stop count is 80 and the limit count 40: a BUY 30 LMT is not sent, "
+# room for 20 of its 30 shares" (100 less the stop count 80)
+gw = fresh(-100, at=(9, 10))
+notes = world(gw).act({"place": [O("BUY", 40, "STP"), O("BUY", 40, "LMT", tif="OPG", limit=112.0),
+                                 O("BUY", 30, "LMT", tif="DAY", limit=115.0)], "cancel": []})
+check("(j2) an OPG limit leg is in each count: a BUY 30 LMT beside 40 STP and 40 LMT OPG is not sent, 'room for 20 of its 30 shares'",
+      len(gw.placed) == 2 and any("is -100 " + RULE.format(room=20, q=30) in x for x in notes), (gw.placed, notes))
+notes_now()
+# the Researcher (5 Dec): checked at 09:28 (outside: both groups), submitted at 09:31: act counts it by its type in the session
+# and sends it beside the full stop; each sentence is true of its own moment
+gw = fresh(-50, at=(9, 28))
+world(gw).act({"place": [O("BUY", 50, "STP")], "cancel": []})
+CLOCK[0] = datetime(2026, 11, 23, 9, 31, tzinfo=paper.ET)
+notes = world(gw).act({"place": [O("BUY", 25, "LMT", limit=90.0)], "cancel": []})
+check("(j2) submitted at 09:31 a BUY 25 LMT beside the full 50 stop goes (in the session stops and limits are apart)",
+      len(gw.placed) == 2 and not any("not sent" in x for x in notes), notes)
+notes_now()
+gw = fresh(-50, at=(9, 0))
+CLOCK[0] = datetime(2026, 11, 27, 9, 0, tzinfo=paper.ET)      # the half day after Thanksgiving: closed 13:00
+world(gw).act({"place": [O("BUY", 50, "STP")], "cancel": []})
+notes = world(gw).act({"place": [O("BUY", 25, "LMT", limit=115.0)], "cancel": []})
+check("(j2) on a half day the note's session is 09:30 to 13:00 ET", any(RULE.format(room=0, q=25).replace("16:00", "13:00") in x
+                                                                          for x in notes), notes)
+notes_now()
+gw = fresh(-50)
+world(gw).act({"place": [O("BUY", 50, "STP")], "cancel": []})
+notes = world(gw).act({"place": [O("BUY", 50, "TRAIL")], "cancel": []})
+check("(j2) in the session a stop beside a full stop keeps 'that could fill with it'", any(
+    "your close_only orders there that could fill with it already cover 50, so it would close more than you hold" in x
+    for x in notes) and not any("outside the" in x for x in notes), notes)
+notes_now()
+
+# (j3) Sat 5 Dec 2026, close_only.PRICE: outside the session an order counts only with the orders that could fill at one same
+# price as it, by their limit and stop prices (a trail at IBKR's trail_stop; a stop-limit at its stop alone)
+if co.PRICE:
+    gw = fresh(-50, at=(9, 0))
+    world(gw).act({"place": [O("BUY", 50, "STP")], "cancel": []})                 # BUY STP 110: fills at P >= 110
+    notes = world(gw).act({"place": [O("BUY", 25, "LMT", limit=90.0)], "cancel": []})   # fills at P <= 90
+    check("(j3) fable-ml's IBIT of 4 Dec: before the open a BUY 25 LMT under the full BUY 50 STP is sent (no one price fills both)",
+          len(gw.placed) == 2 and not any("not sent" in x for x in notes), notes)
+    notes_now()
+    gw = fresh(-50, at=(9, 0))
+    world(gw).act({"place": [O("BUY", 50, "STP")], "cancel": []})
+    notes = world(gw).act({"place": [O("BUY", 25, "LMT", limit=115.0)], "cancel": []})
+    check("(j3) a BUY 25 LMT at 115 over the BUY 50 STP at 110 (both fill at 110-115) is not sent, room 0 of 25",
+          len(gw.placed) == 1 and any("is -50 " + RULE.format(room=0, q=25) in x for x in notes), notes)
+    notes_now()
+    for ts, label in ((98.0, "IBKR gives its trail stop 98"), (None, "no trail stop from IBKR")):
+        gw = fresh(59, at=(9, 0))                                                   # base-30k-ml-wknd's NVDA of 1 Dec
+        world(gw).act({"place": [O("SELL", 54, "TRAIL", trail_percent=2.0)], "cancel": []})
+        if ts is not None:
+            gw.open[-1]["trail_stop"] = ts
+        notes = world(gw).act({"place": [O("SELL", 30, "LMT", limit=105.0)], "cancel": []})
+        if ts is not None:
+            check(f"(j3) {label}: a SELL 30 LMT 105 beside the SELL 54 TRAIL on 59 long is sent (P >= 105 and P <= 98 never meet)",
+                  len(gw.placed) == 2 and not any("not sent" in x for x in notes), notes)
+        else:
+            check(f"(j3) {label}: the trail counts at every price, so the SELL 30 LMT is not sent, room 5 of 30",
+                  len(gw.placed) == 1 and any("is +59 " + RULE.format(room=5, q=30) in x for x in notes), notes)
+        notes_now()
+    # a pre-market release (the review of 5 Dec, wf_89008056-647): flat at 07:00, an entry BUY 50 LMT and two held exits;
+    # the entry fills 50 at 08:00; the 08:01 check releases by price: a SELL STP 90 and a SELL LMT 120 cannot meet, both go;
+    # a SELL STP 110 and a SELL LMT 100 can (100-110), so only the older one goes
+    for (sp, lp, want) in ((90.0, 120.0, [50, 50]), (110.0, 100.0, [50])):
+        gw = fresh(0, at=(7, 0))
+        world(gw).act({"place": [O("BUY", 50, "LMT", co_=False, limit=95.0, tif="DAY"),
+                                 O("SELL", 50, "STP", stop=sp, tif="DAY"), O("SELL", 50, "LMT", limit=lp, tif="DAY")],
+                       "cancel": []})
+        n0 = len(gw.placed)
+        gw.fill(ref_of(gw, "BUY", "LMT"), 50)
+        CLOCK[0] = datetime(2026, 11, 23, 8, 1, tzinfo=paper.ET)
+        paper.close_only_check(gw, "cand2")
+        got = [p["quantity"] for p in gw.placed[n0:]]
+        check(f"(j3) 08:01 release, held SELL STP {sp:g} and SELL LMT {lp:g} on 50 long: sent {want}", got == want, (got, gw.placed))
+        notes_now()
+
+    # the Researcher, 5 Dec: a close_only MKT with tif OPG (a MOO as the broker, the state and the notes call it) beside a
+    # working entry is never held (held, it would go out after the entry filled, in the session, where IBKR refuses OPG)
+    for at, label in (((9, 0), "before the open"), ((10, 0), "in the session")):
+        gw = fresh(0, at=at)
+        notes = world(gw).act({"place": [O("BUY", 100, "LMT", co_=False, limit=95.0, tif="DAY"),
+                                         O("SELL", 100, "MKT", tif="OPG")], "cancel": []})
+        check(f"(j3) {label}: a SELL 100 MKT tif OPG close_only beside a working BUY entry is not held, not sent",
+              len(gw.placed) == 1 and not paper.held_waiting("cand2") and any(
+                  "SELL 100 X MKT (close_only) not sent: your position in X is +0 counting fills so far, so it would open a "
+                  "position" in x for x in notes), (gw.placed, notes))
+        notes_now()
+    # the review of 5 Dec (wf_ce7d0f2f-fd1): the check reads the clock at each release, not once when it starts. A check
+    # that starts at 15:59:59 releases a held SELL 100 TRAIL (no IBKR level yet) by type, its write takes 2 s, and the held
+    # SELL 100 LMT 110 is then decided at 16:00:01, outside the session, by price: the trail counts at every price, so it
+    # is not sent (once a check, it went out by type beside the full trail)
+    gw = fresh(0, at=(15, 0))
+    world(gw).act({"place": [O("BUY", 100, "LMT", co_=False, limit=95.0, tif="DAY"), O("SELL", 100, "TRAIL", trail_percent=2.0),
+                             O("SELL", 100, "LMT", limit=110.0)], "cancel": []})
+    n0 = len(gw.placed)
+    gw.fill(ref_of(gw, "BUY", "LMT"), 100)
+    CLOCK[0] = datetime(2026, 11, 23, 15, 59, 59, tzinfo=paper.ET)
+    real_place = gw.place
+
+    def slow_place(*a, **k):
+        r = real_place(*a, **k)
+        CLOCK[0] = CLOCK[0] + timedelta(seconds=2)
+        return r
+    gw.place = slow_place
+    paper.close_only_check(gw, "cand2")
+    got = [(p["order_type"], p["quantity"]) for p in gw.placed[n0:]]
+    check("(j3) a check across 16:00: the TRAIL goes at 15:59:59 by type, the LMT decided at 16:00:01 by price is not sent",
+          got == [("TRAIL", 100)], got)
+    notes_now()
+
 # (k) a modify IBKR refuses: the leg is cancelled once, with IBKR's reason
 gw = fresh(-200)
 world(gw).act({"place": [O("BUY", 200, "STP")], "cancel": []})

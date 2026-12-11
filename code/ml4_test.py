@@ -666,8 +666,11 @@ def main():
     # after Trader Training's two reviews (models-w3 e4f6f93a, labels_check/WORDS_22NOV.md: on 780 report nights our estimate
     # named, 0.2359 / 0.0295 / 0.1603 walk-forward and 0.2346 / 0.0295 / 0.1692 with today's fit, about 640 of them in it;
     # 0 of 1,151 gap1 tables listed "earnings (our estimate)"); numbers already in forecast.py or forecast3.py aren't listed
-    check("c. (review) the only numbers new to ML4's texts are the absr1 fix's own figures and ML4.2's label corrections",
-          set(x.rstrip(",") for x in added) <= {"35", "10,972", "151", "4,279", "51"} | label_check, str(added))
+    ml52 = {"212", "78"}        # ML5.2 (10 Dec 2026): the outside names' earnings figure in the record (week8/ml51/bt_earn:
+    # 212 name-nights of 19 Oct-7 Dec 2026, inside 0.783, unraised 0.25, above the 90% value 0.104, below the median 0.50)
+    check("c. (review) the only numbers new to ML4's texts are the absr1 fix's own figures, ML4.2's label corrections and "
+          "ML5.2's outside-names figure",
+          set(x.rstrip(",") for x in added) <= {"35", "10,972", "151", "4,279", "51"} | label_check | ml52, str(added))
     s = ("In a replay of nights our estimate named, before the tool had the Alpha Vantage calendar, 87% of gaps fell below "
          "the raised median when no report came that night (a check declared in advance); when one came, 24% did and 16% "
          "went above the raised 90% value (computed after the fact). Through 20 Nov 2026 there is no live record of gap1 "
@@ -705,7 +708,8 @@ def main():
           "line names its own mark",
           f4.GAP1_LINE == ("gap1 ±(10-90): median and 10-90% range of the size of the gap from today's close to the next "
                            "open, %; it does not change during the day and includes the events line below. Names outside "
-                           "the validated universe get no earnings adjustment.")
+                           "the validated universe get an earnings adjustment only from an Alpha Vantage calendar date "
+                           "with a time of day.")       # ML5.2: was "get no earnings adjustment."
           and """events.append(f"{s} earnings ({'Alpha Vantage calendar' if e == 'earn' else 'our estimate'})")"""
           in (ROOT / "forecast4.py").read_text(encoding="utf-8"))
 

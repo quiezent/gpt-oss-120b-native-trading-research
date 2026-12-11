@@ -17,13 +17,31 @@ ET = ZoneInfo("America/New_York")
 INDEX = ("SPY", "QQQ", "SMH")
 FUTURES = (("ES", "S&P 500 futures"), ("NQ", "Nasdaq 100 futures"))
 CHUNK = 80                 # under IBKR's 100 market data lines, as the loop's own snapshots (90)
-PRE_START, OPEN = dtime(4, 0), dtime(9, 30)
 ROLL_DAYS = 8              # roll to the next quarter this many days before the third Friday (Dec 2026 expires Fri 18 Dec)
+OPEN = dtime(9, 30)
+# A last trade counts as pre-market from 20:00:00 ET on the previous calendar day (the Trading Model Researcher, Mon 7 Dec
+# 2026). Through 6 Dec this was 04:00 today; since then IBKR's extended session starts at 21:00 ET the evening before (the
+# TWS Gateway Owner, 7 Dec, README "Bars" af3c80f), and Monday 7 Dec's 09:00 look printed "no pre-market trade" for HUM
+# (02:11), VIG (01:09) and LDOS (Sun 21:00), each with a trade in that window: false. 20:00 is the end of IBKR's after-hours.
+EVE = dtime(20, 0)
+
+
+def window_start(today):
+    """The first moment a last trade counts as pre-market for `today`: 20:00:00 ET on the previous calendar day."""
+    return datetime.combine(today - timedelta(days=1), EVE, tzinfo=ET)
+
+
+def when(t, today):
+    """A trade time as printed: HH:MM for a trade dated today, whatever its hour; for an earlier day the form check_orders
+    uses for an earlier-day trade (checks._quote_price), "Sun 6 Dec 21:00" (the Researcher, 7 Dec: never a bare time
+    for another day's trade, no "yesterday", no bare weekday)."""
+    return f"{t:%H:%M}" if t.date() == today else f"{t:%a} {t.day} {t:%b} {t:%H:%M}"
+
 
 # The Researcher's words (WORDS_DRAFT.md item 2, final on 29 Nov), with one change the build makes true: every price carries
 # its own trade time (the index line's draft gave a time on SPY only).
 BLOCK_HEAD = "Pre-market, delayed about 15 minutes (last trade, its time ET, change from the last close): "
-NO_TRADE = "{sym} no pre-market trade"                 # the quote shows its last trade before today's 04:00
+NO_TRADE = "{sym} no pre-market trade"                 # the quote's last trade is before window_start (20:00 ET the day before)
 NO_QUOTE = "{sym} no pre-market quote"                 # the quote errored, timed out with no price, or came back empty
 NO_LAST = "{sym} no last trade in its quote"            # read, no last, both a bid and an ask (the Researcher, 2 Dec 2026)
 VALUE = "At these prices your sleeve is about {value} ({pct} from its value at the last close)"
@@ -99,8 +117,9 @@ def trade_time(row):
 
 
 def status(row, today):
-    """("trade", price, time ET) for a last trade today from 04:00 and before 09:30 ET; ("none",) when the quote's last
-    trade is from before today's 04:00 (no trade yet today); ("no_last",) when the row was read with no last but both a
+    """("trade", price, time ET) for a last trade from 20:00 ET on the previous calendar day (window_start) and before
+    09:30 ET today; ("none",) when the quote's last trade is from before window_start (no pre-market trade);
+    ("no_last",) when the row was read with no last but both a
     bid and an ask (2 Dec: through then it printed "no pre-market quote", false beside a live bid and ask); ("unknown",)
     when the row errored, came back empty or timed out with no price, has no trade time, or a trade time this rule cannot
     place (review: an unread quote is never "no trade"). A timed-out row with a price is read as any other (2 Dec)."""
@@ -114,21 +133,23 @@ def status(row, today):
     px, t = row.get("last"), trade_time(row)
     if not isinstance(px, (int, float)) or isinstance(px, bool) or px <= 0 or t is None:
         return ("unknown",)
-    if t.date() == today and PRE_START <= t.time() < OPEN:
+    start, open_ = window_start(today), datetime.combine(today, OPEN, tzinfo=ET)
+    if start <= t < open_:
         return ("trade", float(px), t)
-    if t < datetime.combine(today, PRE_START, tzinfo=ET):
+    if t < start:
         return ("none",)
     return ("unknown",)
 
 
 def trade_today(row, today):
-    """(price, time ET) of the row's last trade if it is today, from 04:00 ET and before 09:30 ET; else None."""
+    """(price, time ET) of the row's last trade if it is pre-market for `today` (from window_start, 20:00 ET on the
+    previous calendar day, to before 09:30 ET today); else None. The name is kept; the trade may be dated the day before."""
     if not row or row.get("error"):
         return None
     px, t = row.get("last"), trade_time(row)
     if not isinstance(px, (int, float)) or isinstance(px, bool) or px <= 0 or t is None:
         return None
-    if t.date() != today or not (PRE_START <= t.time() < OPEN):
+    if not (window_start(today) <= t < datetime.combine(today, OPEN, tzinfo=ET)):
         return None
     return float(px), t
 
@@ -150,9 +171,12 @@ def block(positions, cash, value_close, rows, today):
         st_ = status(rows.get(s), today)
         if st_[0] == "trade":
             _, px, t = st_
-            items.append(f"{s} {px:.2f} at {t:%H:%M}" + (f", {_pct(px / ref - 1)}" if ref and not p.get("at_cost") else ""))
+            items.append(f"{s} {px:.2f} at {when(t, today)}"
+                         + (f", {_pct(px / ref - 1)}" if ref and not p.get("at_cost") else ""))
             value += q * px
             rec[s] = {"price": px, "time": t.strftime("%H:%M"), "ref": ref, "at_cost": bool(p.get("at_cost"))}
+            if t.date() != today:
+                rec[s]["date"] = t.strftime("%Y-%m-%d")      # 7 Dec: a trade from the evening before
         else:
             items.append((NO_TRADE if st_[0] == "none" else NO_LAST if st_[0] == "no_last" else NO_QUOTE).format(sym=s))
             none_n += 1
@@ -180,8 +204,10 @@ def index_line(rows, today):
         r, tr = rows.get(s) or {}, trade_today(rows.get(s), today)
         c = r.get("close")
         if tr and isinstance(c, (int, float)) and c > 0:
-            parts.append(f"{s} {_pct(tr[0] / c - 1)} {INDEX_REF} (last trade {tr[1]:%H:%M} ET)")
+            parts.append(f"{s} {_pct(tr[0] / c - 1)} {INDEX_REF} (last trade {when(tr[1], today)} ET)")
             rec[s] = {"price": tr[0], "time": tr[1].strftime("%H:%M"), "close": c}
+            if tr[1].date() != today:
+                rec[s]["date"] = tr[1].strftime("%Y-%m-%d")
     futs = []
     for f, name in FUTURES:
         r = rows.get(fut_key(f)) or {}

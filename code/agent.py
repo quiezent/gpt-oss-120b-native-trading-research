@@ -611,6 +611,7 @@ def claude_look(model, system, state_text, research_specs, workdir, effort, time
                TRADER_MAX_CALLS=str(limit), TRADER_BOOK_FILE=str(book_file) if book is not None else "",   # ML5 (30 Nov)
                TRADER_CLOSE_ONLY_V2="1" if tools.co.V2 else "0",   # the loop's own rule, for the tool server's words
                TRADER_CHECK_QUOTES="1" if checks.QUOTE_WORDS else "0",   # Thu 3 Dec: the loop's check-price switch
+               TRADER_CO_PRICE="1" if tools.co.PRICE else "0",   # Sat 5 Dec: the loop's close_only price rule, for its words
                TRADER_OUTSIDE_HOURS="1" if outside_hours else "0",   # Week 8: the submit form's outside_hours field
 
                # the CLI cuts every MCP tool description to 4,096 characters by default; the forecast tool's runs to
@@ -621,7 +622,7 @@ def claude_look(model, system, state_text, research_specs, workdir, effort, time
                                      ("TRADER_SUBMIT_FILE", "TRADER_LOG_FILE", "TRADER_HAS_NEWS", "TRADER_HAS_SCANNER",
                                       "TRADER_HAS_STATS", "TRADER_HAS_FORECAST", "TRADER_MCP_CLIENT", "TRADER_ML_TOOL",
                                       "TRADER_MAX_GROSS", "TRADER_SLEEVE_VALUE", "TRADER_TEXT", "TRADER_HAS_CHECK",
-                                      "TRADER_CHECK_FILE", "TRADER_MAX_CALLS", "TRADER_BOOK_FILE", "TRADER_CLOSE_ONLY_V2", "TRADER_CHECK_QUOTES",
+                                      "TRADER_CHECK_FILE", "TRADER_MAX_CALLS", "TRADER_BOOK_FILE", "TRADER_CLOSE_ONLY_V2", "TRADER_CHECK_QUOTES", "TRADER_CO_PRICE",
                                       "TRADER_OUTSIDE_HOURS")}}}}
     cfg_file = workdir / "mcp.json"
     cfg_file.write_text(json.dumps(cfg), encoding="utf-8")

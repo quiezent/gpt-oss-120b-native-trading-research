@@ -538,7 +538,12 @@ CO_COVERS = "Your sleeve holds {holds}; close_only, and your position covers it 
 CO_NOT = "Your sleeve holds {holds}; close_only, and your position does not cover it at this check"
 CO_BESIDE = (" beside your other close_only orders there that could fill at the same moment (this check does not see your "
              "submit's cancels, which go before its orders)")
-CO_AUCTION = "; a MOO, MOC or LOC is not held"
+# A LMT or stop checked outside the session (co.outside_hours): the Trading Model Researcher's words of Fri 4 Dec 2026, in
+# place of CO_BESIDE, whose "could fill at the same moment" was false for a buy limit under a buy stop (fable-ml, IBIT).
+CO_BESIDE_OUT = (" beside your other close_only orders there that this check counts with it (the check is outside the {hours} "
+                 "ET session; it does not see your submit's cancels, which go before its orders)")   # names no class of order
+                 # (the Researcher, 5 Dec: three wordings that listed what is counted each named one wrongly)
+CO_AUCTION = "; " + co.AUCTION_WORDS + " is not held"   # is_auction's cases (5 Dec), under both switches
 CO_HELD_FOR = "; it could be held for "
 CO_NONE = "; no order it could be held for is at the broker or earlier in this list"
 CO_UNREAD = ("Your sleeve holds {holds}; close_only: this check's read of the broker failed, so it does not say whether your "
@@ -594,6 +599,7 @@ def _sleeve_lines(ctx, place, orders, bad, resting, now, skipped=False):
             if ref in refs:                 # what it has left: its size less the ledger's fills (the read has no remaining)
                 legs.setdefault(k, []).append({"ref": ref, "rem": max(0.0, float(x["quantity"]) - rf.get(ref, 0.0)),
                                                "groups": co.groups(x.get("order_type"), x.get("tif")),
+                                               "span": co.leg_span(x),
                                                "pending": pending, "key": ("", 0)})
             else:
                 ents.setdefault(k, []).append(f"{ref} {paper._desc(x)}" + (" (CANCEL-PENDING)" if pending else ""))
@@ -617,17 +623,22 @@ def _sleeve_lines(ctx, place, orders, bad, resting, now, skipped=False):
         s, a = o["symbol"], o["action"]
         ea = "BUY" if a == "SELL" else "SELL"   # as PaperWorld._co_entries reads the other side
         ok, _why, c, _g = co.fits(float(o["quantity"]), pos.get(s, 0), a, legs.get((s, a), []) + mine.get((s, a), []),
-                                  co.groups(o["type"], o["tif"], in_session=in_session))
+                                  co.reach(o["type"], o["tif"], in_session, o["action"], o.get("limit"), o.get("stop")))
         if ok:
             out[i] = CO_COVERS.format(holds=holds, effect=eff)
             mine.setdefault((s, a), []).append({"ref": None, "rem": float(o["quantity"]), "groups": co.groups(o["type"], o["tif"]),
+                                                "span": co.span(o["type"], o["action"], o.get("limit"), o.get("stop"),
+                                                                tif=o["tif"]),
                                                 "pending": False, "key": ("~", i)})
             continue
-        t = CO_NOT.format(holds=holds) + (CO_BESIDE if c > co.EPS else "")
+        t = CO_NOT.format(holds=holds)
+        if c > co.EPS:
+            hrs = co.outside_hours(o["type"], in_session, paper._close(now.date()))
+            t += CO_BESIDE_OUT.format(hours=hrs) if hrs else CO_BESIDE
         named = ents.get((s, ea), []) + [f"order {j} of this list ({_named(e)})" for j, e in orders
                                          if j < i and j not in bad and not e.get("close_only") and e["symbol"] == s
                                          and e["action"] == ea]
-        if o["type"] in co.AUCTION_TYPES:
+        if co.is_auction(o["type"], o["tif"]):   # a MOO, MOC, LOC or MKT tif OPG: never held (act's own test, 5 Dec)
             t += CO_AUCTION
         elif named:
             t += CO_HELD_FOR + " and ".join(named)

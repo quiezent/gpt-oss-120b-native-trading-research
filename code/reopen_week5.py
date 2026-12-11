@@ -12,7 +12,7 @@ covers the other clients), and that it shows about $1,000,000 cash; it refuses o
 MKT with tif OPG (the opening auction, as live sends MOO); after that MKT DAY. A failed symbol is reported and the rest
 are still placed.
 
-9 Nov, 19:10 UTC+8: IBKR's Portal took at most 720,000, so the reset set cash to about $723k; run with --min-cash 715000.
+9 Nov, 19:10 MYT: IBKR's Portal took at most 720,000, so the reset set cash to about $723k; run with --min-cash 715000.
 --allow-held SYM,SYM lets names that client 1's reset closes are still working on stay held; none may be one of the 17.
 """
 import argparse
