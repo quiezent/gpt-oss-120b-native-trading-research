@@ -7,6 +7,7 @@ Both return (call or None, trace), where trace records every research call for t
 """
 
 import contextlib
+import hashlib
 import json
 import os
 import re
@@ -48,6 +49,23 @@ RESERVE, MIN_SUBMIT = 2500, 300
 # - a tool's own result is cut so that SUBMIT_ROOM is left after the submit's prefix, keeping its counter line last;
 #   the framework's own one-line replies are added whole.
 SUBMIT_ROOM = 1500
+# Room for a whole book (16 Dec 2026; Clayton, Sat 12 Dec: "Yes, build these five for Wednesday"): from 17 Dec each sleeve is
+# told to close its own positions by its last look, and SUBMIT_ROOM's 1,500 tokens do not hold 38 closing orders with their
+# cancels and notes. live.py gives each look room_for(its state): what a submit that closes every position and cancels
+# every working order takes, never under SUBMIT_ROOM. Measured on December's 2,118 gpt-oss submits (the raw call, up to 31
+# orders and 26 cancels): none was longer than 50 tokens an order + 20 a cancel + 600. RESERVE stays as it is. Replayed on
+# the 411 December looks of the three 32,768-token sleeves (the review of 12 Dec), each ending in a close of its whole book:
+# with SUBMIT_ROOM alone 13 (market orders) to 23 (limits) ended with no decision; with room_for none did, at the same
+# number of research calls. RESERVE raised by the same amount also lost none, and cost 101 of 3,539 research calls.
+ORDER_TOKENS, CANCEL_TOKENS, NOTE_TOKENS, ROOM_TOP = 50, 20, 600, 6000
+
+
+def room_for(st):
+    """The submit's share of the context for a look on this state (gptoss_look's submit_room)."""
+    n, m = len((st or {}).get("positions") or []), len((st or {}).get("orders") or [])
+    return min(ROOM_TOP, max(SUBMIT_ROOM, ORDER_TOKENS * n + CANCEL_TOKENS * m + NOTE_TOKENS))
+
+
 # Reasoning before an opened submit (15 Nov 2026; switch off until it is turned on): free submits never sent an empty
 # order list (0 of 640 live looks in week 5, 0 of 711 in a held-out read), but opened ones did in about 1 in 7
 # (3 of 25 live, 18 of 112 in the read), most with the orders meant named in "notes": the model closed "place" before it
@@ -84,6 +102,7 @@ def final_words(has_check):
     return ("no more tool calls are run in this look" + (", check_orders included" if has_check else "")
             + ". Your next message is the submit call; it ends the look.")
 EST_RESEARCH, EST_CHECK, EST_CHECK_ORDER = 1500, 300, 110    # estimated result tokens: a research call; a check, + per order
+EST_LIMIT = 50          # + per LMT in a check: the line for a limit past the last trade (checks._past, 16 Dec; about 46)
 EST_OWN_LIMIT = 150     # + a check's exposure-limit line (own_limit.check_block, 18 Nov; about 120 tokens), only for a
                         # checker with own_limit set (live.py), so a look without the line runs as before
 OWN_LIMIT_HEADS = ("Your sleeve, by your own exposure limit", "Your sleeve's value is not positive, so it has no room")
@@ -95,6 +114,40 @@ BOOK_LOG = "forecast5.log"      # ML5 (30 Nov): the MCP process's forecast5.LOG 
 
 # ---------------------------------------------------------------- gpt-oss (Tinker)
 SEG = trader.SEG
+
+
+# A string is matched first, so nothing inside quotes is a comment; one left open, like an open block comment, runs to the end
+# of the text, which keeps the scan linear on a degenerate call (the review of 12 Dec: 26 s before, on 100,000 characters).
+_COMMENT = re.compile(r'"(?:\\.|[^"\\])*(?:"|\Z)|//[^\n]*|/\*.*?(?:\*/|\Z)', re.S)
+
+
+def loads(body):
+    """json.loads, and where that fails the same text without its comments, when every comment is a label: alone on its
+    line or lines, with no question mark and no "..." (16 Dec 2026). On disk from October to 11 December, 10 whole calls
+    were refused for a comment in their JSON and asked for again, 7 of them submits, and the list that came back could
+    differ. Eight carry only labels ("// New short positions") and are read now. The other two are drafts and stay
+    refused: cand3b-ml, 9 Dec 13:00, "... we need to decide" beside a cancel of a trailing stop it meant to keep, and
+    base-100k-ml, 2 Nov 14:00, "placeholder? ..." beside a real ticker (the review of 12 Dec). A body that is not read
+    raises json's own first error."""
+    try:
+        return json.loads(body)
+    except ValueError as e:
+        out, at, found = [], 0, False
+        for m in _COMMENT.finditer(body):
+            t = m.group(0)
+            if t.startswith('"'):
+                continue
+            line = body[body.rfind("\n", 0, m.start()) + 1:m.start()] + body[m.end():].split("\n", 1)[0]
+            if line.strip() or "?" in t or "..." in t or "\u2026" in t or (t.startswith("/*") and not t.endswith("*/")):
+                raise
+            out.append(body[at:m.start()])
+            at, found = m.end(), True
+        if not found:
+            raise
+        try:
+            return json.loads("".join(out) + body[at:])
+        except ValueError:
+            raise e from None
 
 
 def is_submit(val):
@@ -158,7 +211,7 @@ def parse_any(tokens, stop_reason, names):
             if name not in names:
                 return "MALFORMED", None, f"call to undeclared tool {rc!r}"
             try:
-                args = json.loads(m["body"])
+                args = loads(m["body"])
             except (ValueError, RecursionError) as e:
                 return "MALFORMED", None, f"bad JSON: {e}"
             args = unwrap_args(name, args)
@@ -247,12 +300,13 @@ def _estimate(name, args, checker=None):
     exposure-limit line (its own_limit attribute, set by live.py; 18 Nov); a research call, 1,500."""
     if name == "check_orders":
         place = checks.unwrap(args).get("place") if isinstance(checks.unwrap(args), dict) else None
-        return (EST_CHECK + (EST_OWN_LIMIT if getattr(checker, "own_limit", None) else 0)
-                + EST_CHECK_ORDER * min(len(place) if isinstance(place, list) else 0, checks.MAX_ORDERS))
+        given = place[:checks.MAX_ORDERS] if isinstance(place, list) else []
+        return (EST_CHECK + (EST_OWN_LIMIT if getattr(checker, "own_limit", None) else 0) + EST_CHECK_ORDER * len(given)
+                + EST_LIMIT * sum(isinstance(o, dict) and tools.order_type(o.get("type", "")) == "LMT" for o in given))
     return EST_RESEARCH
 
 
-def _fit_text(name, body, left, counter=None):
+def _fit_text(name, body, left, counter=None, submit_room=None):
     """(the result's tokens as the prompt takes them, the text) for a tool's own result: body, then its counter line if
     it has one ("(research call 7 of 12)"). As it is (body + "\\n" + counter) if it leaves at least SUBMIT_ROOM after the
     opened submit's prefix; else the body is cut to fit, then CUT_LINE, then the counter, so the model still reads its
@@ -260,7 +314,8 @@ def _fit_text(name, body, left, counter=None):
     fits (cut at a character, by its token count); if nothing of it fits, CUT_LINE and the counter alone.
     A check's last line, the sleeve's own exposure-limit line (own_limit.check_block, 18 Nov), is kept after CUT_LINE
     when the body is cut and it fits there with nothing else kept (the review: cutting from the end lost it first)."""
-    budget = left - SUBMIT_ROOM - len(SUBMIT_OPEN())  # the opened submit keeps SUBMIT_ROOM (16 Nov, the checker's case)
+    # the opened submit keeps SUBMIT_ROOM (16 Nov, the checker's case), or the look's own submit_room (16 Dec)
+    budget = left - (SUBMIT_ROOM if submit_room is None else submit_room) - len(SUBMIT_OPEN())
     tail = [CUT_LINE] + ([counter] if counter is not None else [])
     whole = body + ("\n" + counter if counter is not None else "")
     res = tool_result_tokens(name, whole)
@@ -289,8 +344,9 @@ def _fit_text(name, body, left, counter=None):
 
 def gptoss_look(sc, gw, system, state_text, current_date, research_specs, effort, seed=None, renew=None, ml_tool=None,
                 lock=None, submit_tool=None, sleeve_value=None, look=None, checker=None, forced_reasoning=None,
-                forced_mode=None, final_line=None, max_calls=None, context=None, book=None):
-    """book: ML5's book for the forecast tool's book line (live.book_for), passed to tools.run with each research call;
+                forced_mode=None, final_line=None, max_calls=None, context=None, book=None, submit_room=None):
+    """submit_room: what the look keeps for its decision in place of SUBMIT_ROOM (room_for, 16 Dec); None, the default, is
+    SUBMIT_ROOM. book: ML5's book for the forecast tool's book line (live.book_for), passed to tools.run with each research call;
     None for every other version. lock: held around each research call (live.py runs the gpt-oss sleeves side by side on one client-10
     connection, and the tool modules keep caches); None runs them as before. submit_tool: the sleeve's submit form (None:
     trader.TOOL_LIVE, text B's; live.py gives the text-A control trader.TOOL_LIVE_PROBS). sleeve_value and look go to
@@ -371,6 +427,7 @@ def gptoss_look(sc, gw, system, state_text, current_date, research_specs, effort
         raise ValueError(f"context {context!r}: a whole number of tokens")
     if not (isinstance(limit, int) and not isinstance(limit, bool) and 1 <= limit <= tools.MAX_CALLS_TOP):
         raise ValueError(f"max_calls {max_calls!r}: a whole number from 1 to {tools.MAX_CALLS_TOP}")
+    KEEP = SUBMIT_ROOM if submit_room is None else max(SUBMIT_ROOM, int(submit_room))     # this look's SUBMIT_ROOM
     reason_first, notes_first = mode == "reasoning", mode == "notes"
     final = FINAL_LINE if final_line is None else bool(final_line)
     held = lock if lock is not None else contextlib.nullcontext()
@@ -407,7 +464,10 @@ def gptoss_look(sc, gw, system, state_text, current_date, research_specs, effort
             return fallback(step, "context full") if reasked is not None else (None, trace, prefill, sampled)
         free = not force                  # a turn the model writes from its own reasoning, not into the opened submit
         head, reasoned, spent = force, None, 0   # what the sample continues: the opened submit's prefix, or reasoning and
-        aside = len(ANALYSIS_OPEN()) + len(REASON_GLUE()) + len(force) + SUBMIT_ROOM   # then it; the call's share of the room
+        aside = len(ANALYSIS_OPEN()) + len(REASON_GLUE()) + len(force) + KEEP   # then it; the call's share of the room
+        if CTX - len(prompt) - aside < MIN_REASON <= CTX - len(prompt) - aside + KEEP - SUBMIT_ROOM:
+            aside = CTX - len(prompt) - MIN_REASON     # a large book's room leaves the phase its minimum: the call takes the
+                                                       # rest, never under SUBMIT_ROOM (the review of 12 Dec)
         if force and reason_first and bad < 2 and not cut_call and CTX - len(prompt) - aside >= MIN_REASON:
             # the reasoning phase (switch on): not on the last try, not after a call it left too little room (cut_call),
             # and only with MIN_REASON of room after the call's share; steps run under 50, so seed * 100 + 50 + step is no
@@ -476,7 +536,7 @@ def gptoss_look(sc, gw, system, state_text, current_date, research_specs, effort
                 out = tools.missing_text(lack)                    # without it is asked about once, naming the field
                 res_toks = tool_result_tokens(name, out)
                 after = CTX - len(prompt) - len(toks) - len(res_toks)
-                if after - len(SUBMIT_OPEN()) >= SUBMIT_ROOM:     # only with room for the decision after it; else the
+                if after - len(SUBMIT_OPEN()) >= KEEP:            # only with room for the decision after it; else the
                     reasked = val                                 # submit is taken as written, as before; held as the fallback
                     trace.append({"step": step, "reask": "submit", "args": val, "result": out, "missing": [
                         {"order": i, "fields": f} for i, _, f, _ in lack], "tokens": n_toks, "said": said, **extra})
@@ -485,7 +545,7 @@ def gptoss_look(sc, gw, system, state_text, current_date, research_specs, effort
             trace.append({"step": step, "tool": "submit", "tokens": n_toks, "said": said, **extra})
             return val, trace, prefill, sampled
         left = CTX - len(prompt) - len(toks)          # what the context has left after this turn
-        if free and left < SUBMIT_ROOM:   # a tool-call turn that leaves too little for the decision (16 Nov): dropped, not
+        if free and left < KEEP:          # a tool-call turn that leaves too little for the decision (16 Nov): dropped, not
             trace.append({"step": step, "room": room, "left": left, "dropped": name, "args": val, "tokens": len(seq.tokens),
                           "said": said, "note": "turn left too little room for the decision: dropped, submit opened"})
             force = SUBMIT_OPEN()         # run or counted; the submit is opened at the prompt as it was before the turn
@@ -523,7 +583,7 @@ def gptoss_look(sc, gw, system, state_text, current_date, research_specs, effort
                 if counted:
                     checked += 1
                     counter = f"(order check {checked} of {checks.MAX_CHECKS})"
-            res_toks, out = _fit_text(name, out, left, counter) if own else (tool_result_tokens(name, out), out)
+            res_toks, out = _fit_text(name, out, left, counter, KEEP) if own else (tool_result_tokens(name, out), out)
             trace.append({"step": step, "tool": name, "args": val, "result": out, "ibkr": raw, "tokens": len(seq.tokens), "said": said})
             prompt = prompt + toks[:-1] + [trader.CALL] + res_toks
             continue
@@ -540,7 +600,7 @@ def gptoss_look(sc, gw, system, state_text, current_date, research_specs, effort
             with held:
                 out = tools.run(gw, name, val, ml_tool=ml_tool, sleeve_value=sleeve_value, look=look,
                                 **({"book": book} if book is not None else {}))   # ML5 only: other calls as before
-            res_toks, out = _fit_text(name, out, left, f"(research call {calls} of {limit})")   # cut to fit, count kept
+            res_toks, out = _fit_text(name, out, left, f"(research call {calls} of {limit})", KEEP)   # cut to fit, count kept
         trace.append({"step": step, "tool": name, "args": val, "result": out, "tokens": len(seq.tokens), "said": said})
         prompt = prompt + toks[:-1] + [trader.CALL] + res_toks   # a call that ended in <|return|> reads as a call from here on
     trace.append({"error": "no submit within the step limit"})
@@ -661,6 +721,9 @@ def claude_look(model, system, state_text, research_specs, workdir, effort, time
                   "cli_version": Path(exe).parents[1].name, "cli_model": init.get("model"),
                   "cli_mcp": init.get("mcp_servers"),
                   "cli_args": ["<state>" if a == state_text else "<system>" if a == instructions else a for a in cmd[1:]],
+                  # what went in as --system-prompt: the system text and the tool lines after it (the record's system_sha is the
+                  # system text alone, the same hash as a gpt-oss look's; the Researcher, 12 Dec)
+                  "cli_system_sha": hashlib.sha256(instructions.encode()).hexdigest()[:16],
                   "cli_text": [b.get("text") for b in blocks if b.get("type") == "text"],
                   "cli_thinking": [b["thinking"] for b in blocks if b.get("type") == "thinking" and b.get("thinking")],
                   # the plan's usage windows as the CLI reports them (the 7-day window was at 83% on 29 Oct)

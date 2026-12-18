@@ -52,14 +52,22 @@ def refresh(gw, symbol, duration="1 M", what="ADJUSTED_LAST"):
     """Fetch recent bars and merge them into the cache (new dates added, overlapping dates replaced).
 
     ADJUSTED_LAST history is re-based on every dividend or split, so if the overlap disagrees with the
-    cache by more than 0.05% the whole history is refetched instead of merged."""
-    old = load(symbol)
+    cache by more than 0.05% the whole history is refetched instead of merged. With no overlap at all (a name back
+    after more than `duration`) it is refetched too: merging left the sessions between out, and a re-base unseen
+    (found 12 Dec 2026 in 8 files, e.g. CIEN without 13 Oct to 10 Nov). Files merged before that rule keep their hole until
+    they are read whole once. A file that does not parse (a write cut off) is read whole, not raised on each morning."""
+    try:
+        old = load(symbol)
+    except ValueError:
+        old = None
     if not old or old.get("what") != what:
         return fetch(gw, symbol, "3 Y", what)
     rows = gw.bars(symbol, duration=duration, bar_size="1 day", what=what, rth=True)
     new = completed([{"date": str(r["date"])[:8], "open": r["open"], "high": r["high"], "low": r["low"],
                       "close": r["close"], "volume": r["volume"]} for r in rows])
     have = {b["date"]: b for b in old["bars"]}
+    if new and not any(b["date"] in have for b in new):
+        return fetch(gw, symbol, "3 Y", what)
     for b in new:
         o = have.get(b["date"])
         if o and abs(o["close"] / b["close"] - 1) > 0.0005:   # a dividend re-bases history: refetch it all

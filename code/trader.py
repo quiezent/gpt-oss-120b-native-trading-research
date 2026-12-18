@@ -85,12 +85,46 @@ LAST_LOOK_NEXT = "; your next look is at 09:00 ET that day"   # left off on a sl
 WEEKEND_WHAT = {"weekend": "the weekend", "holiday": "a market holiday",
                 "weekend and holiday": "the weekend and a market holiday"}
 WEEKEND_STEP = "this is your last look before {what}: decide the book you carry through the {span} the regular session is closed"
+# December's end. Clayton, 30 Nov 2026: the sleeves are told "Thu 17 to Thu 24 Dec", "so the sleeve can prepare their trading
+# strategy to close their positions for profit"; 11 Dec: "I asked the trading sleeve models to close their position", in the
+# prompt, as the 3.0x limit is, not by software; and of what a sleeve leaves open: "No, leave them open".
+# Clayton, 12 Dec, on the Researcher's draft: "Add take profit. The sleeve model needs to know its objective is to take profit
+# and it has 5 working days to maximize the take profit window."
+# END_TEXT: the Trading Model Researcher's final words of 12 Dec, one constant, its own system-text paragraph after the
+# exposure-limit paragraph on the days live.end_told gives. Filled from the calendar and the sleeve's last_day: {day} "Thu 24
+# Dec 2026"; {window} the told sessions before it, {last} that day itself, half or whole (end_text); {look} and {close} the
+# sleeve's own last look that day and that day's close (24 Dec is a half day: 12:30 and 13:00, where the schedule sentence of
+# 17-23 Dec says 15:30). The same on every told day.
+END_TEXT = ("This sleeve runs until {day}, and your objective in the sessions that remain is to take profit. Its window for "
+            "that is {window} and {last}. Close its positions yourself by its last look that day, at {look} ET (the market "
+            "closes at {close} ET that day): they are not closed for you, on that day or after, and your open orders are not "
+            "cancelled because the sleeve has ended. Its final value is its cash plus any position it still holds, priced at "
+            "that day's official close; fills in that day's after-hours trading count.")
+COUNT_WORDS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+LAST_DAY_LINE = "Today is this sleeve's last day."      # after the date line's day sentence at every look of last_day
+# last_day's last look, in place of LAST_LOOK_FIRST's sentence, on every sleeve (last_look_line or not). The standing sentences
+# that name a next look (the exposure limit's refusal, the notes') stay as they are: the Researcher's decision of 12 Dec.
+LAST_LOOK_FINAL = "This is this sleeve's last look: no later look reports what becomes of the orders you submit now."
 STEP5 = "(5) call submit, with notes for your next look."
+STEP5_FINAL = "(5) call submit."      # a sleeve's last look of its last_day (the Researcher, 10 Dec): no next look
 SYSTEM_BLOCKS = {}     # sleeves.json "system_block": a key here; the Researcher's words, after the exposure-limit paragraph
 NEXT_LOOK = ("After the last look of a day, the next look is at 09:00 ET on the next trading day. If a price opens beyond a "
              "stop price, a STP or TRAIL order fills at the next traded price, not at its stop price; a STP LMT fills only at "
              "its limit or better, or not at all.")
 CADENCES = (15, 30)
+
+
+def end_text(last_day, close, before, cadence=30):
+    """END_TEXT for a sleeve whose last_day is `last_day` (a date) that closes at `close` (a datetime.time), told on the sessions
+    `before` it (dates, in order: live.told_before) and on last_day. Its last look is `cadence` minutes before the close, as
+    schedule_clause has it; a close before 16:00 is a half session."""
+    look = datetime.combine(last_day, close) - timedelta(minutes=cadence)
+    short = lambda d: f"{d:%a} {d.day} {d:%b}"
+    return END_TEXT.format(
+        day=f"{short(last_day)} {last_day.year}", look=f"{look:%H:%M}", close=f"{close:%H:%M}",
+        window=(f"the {COUNT_WORDS[len(before)]} sessions from {short(before[0])} to {short(before[-1])}" if len(before) > 1
+                else f"the session of {short(before[0])}"),
+        last=f"the {'half ' if f'{close:%H:%M}' < '16:00' else ''}session of {short(last_day)}")
 
 
 def schedule_clause(cadence=30, close=None):
@@ -101,6 +135,21 @@ def schedule_clause(cadence=30, close=None):
     c = close or datetime.strptime("16:00", "%H:%M").time()
     last = datetime.combine(date(2000, 1, 3), c) - timedelta(minutes=cadence)
     return SCHEDULE.replace("every 30 minutes", f"every {cadence} minutes").replace("to 15:30 ET", f"to {last:%H:%M} ET")
+
+
+# The exit facts (Clayton, Sat 12 Dec 2026, on five desk changes for the sleeves' profit taking: "Yes, build these five for
+# Wednesday"; the audit behind them: runs/analysis/profit_exits_20261212). What a sleeve reads about its own book when it
+# decides an exit, each a figure the desk already had: the unit and the percent of cost of each open gain (gpt-oss read the
+# bare dollars as a percent in about 100 of December's 1,214 looks), the current stop of a TRAIL (in the state dict, never
+# printed) and the result so far. Facts only: no ranking, no remedy. live.py sets PaperWorld.EXIT_FACTS on every sleeve;
+# False, the default, is the text as before, for replays and the simulator. The words are the Trading Model Researcher's
+# final ones (Sat 12 Dec), with its rules for when each stays out: "% of avg_cost", since a SHORT's cost is its sale price;
+# a TRAIL's stop as the broker reported it, true for a held one too ("-"); the three figures of the result always add.
+POSITIONS_HEAD = "Positions (sym side shares avg_cost {last} unrealized$ (% of avg_cost) days_held):"
+TRAIL_LINE = ("  (For a TRAIL, stop is its stop price as the broker reported it at this look's read of your orders, - when it "
+              "reported none; trail% is its distance in percent.)")
+RESULT_LINE = ("Of that {diff}: {real} realized (closed trades and dividends, after {comm} of commissions on {n}) and {open} "
+               "unrealized on open positions.")
 
 
 GOAL_PCT = 2.14   # Clayton, 17 Oct 2026: +200% a year (CAGR), so 3 ** (1/52) - 1 = 2.14% a week; each week runs Monday to Friday
@@ -143,7 +192,7 @@ S3_BY_TOOL = {"ML4": S3_ML4, "ML5": S3_ML4}   # a sleeve's ml_tool -> its step 3
 
 
 def live_system(size, today, ml=False, news=True, kelly=False, max_gross=2.0, ml_tool=None, own_limit=None, cadence=30,
-                close=None, next_look=False, outside_hours=False, block=None):
+                close=None, next_look=False, outside_hours=False, block=None, end=None):
     """SYSTEM_LIVE for a sleeve of this size, with the target pace (Clayton, 24 Oct: a pace, not a weekly dollar goal
     with a deadline). ml: the sleeve has the forecast tool; news=False: the training simulator, which has no news;
     kelly: the Kelly sizing paragraph after the pace (Clayton, 9 Nov: "a kelly improved prompt"; sleeves.json
@@ -154,7 +203,8 @@ def live_system(size, today, ml=False, news=True, kelly=False, max_gross=2.0, ml
     max_gross None): its term (own_limit.term) in place of NO_GROSS_RULE; None, the default, is the text as before.
     cadence and close (Week 7): the schedule sentence for the sleeve's cadence and the day's close (schedule_clause); 30
     and None are the text as before. next_look: NEXT_LOOK after it. outside_hours (Week 8): OH_CLAUSE in the order-types
-    sentence; block (Week 8): a paragraph after the exposure-limit paragraph (SYSTEM_BLOCKS)."""
+    sentence; block (Week 8): a paragraph after the exposure-limit paragraph (SYSTEM_BLOCKS). end (December's end):
+    end_text's paragraph, straight after the exposure-limit paragraph and before a block."""
     text = SYSTEM_LIVE
     assert text.count(SCHEDULE) == 1
     text = text.replace(SCHEDULE, schedule_clause(cadence, close) + (" " + NEXT_LOOK if next_look else ""))
@@ -176,14 +226,14 @@ def live_system(size, today, ml=False, news=True, kelly=False, max_gross=2.0, ml
     if outside_hours:
         assert text.count(OH_ANCHOR) == 1
         text = text.replace(OH_ANCHOR, OH_ANCHOR + " " + OH_CLAUSE)
-    if block:                               # after the exposure-limit paragraph, whichever form it has
+    if block or end:                        # after the exposure-limit paragraph, whichever form it has: end, then block
         if max_gross is None and own_limit:
             import own_limit as _ol
             lim = _ol.term(own_limit)
         else:
             lim = NO_GROSS_RULE if max_gross is None else GROSS_RULE.replace("2x", f"{max_gross:g}x")
         assert text.count(lim) == 1
-        text = text.replace(lim, lim + "\n\n" + block.strip())
+        text = text.replace(lim, lim + "".join("\n\n" + x.strip() for x in (end, block) if x))
     if ml:
         assert text.count(S3_SCAN) == 1
         text = text.replace(S3_SCAN, S3_BY_TOOL.get(ml_tool, S3_ML))
@@ -205,15 +255,45 @@ def goal_line(size, value, sessions_left=None, today=None):
     return line
 
 
-def live_steps(ml=False, news=True, probs=False, weekend=None):
+def whole_dollars(x):
+    """+$4,869 or -$1,108, to the dollar; the sign is x's own (-$0 for -0.4, as its percent is then signed too)."""
+    return f"{'-' if x < 0 else '+'}${abs(x):,.0f}"
+
+
+def result_line(size, st, log=None):
+    """The exit facts' result line, after goal_line's sentence: the sleeve's gain since its start as realized (the ledger's:
+    closed trades and dividends, less every commission) and unrealized on its open positions. The gain and the unrealized
+    part are rounded to the dollar and the realized part is their difference, so the three add; it is left out, and logged,
+    where the ledger's own realized figure is not within $1 of that (something else moved the value). None before the first
+    fill, and for a state without the figures (older records)."""
+    r = st.get("result")
+    if not isinstance(r, dict) or not r.get("orders"):
+        return None
+    if any(p.get("at_cost") for p in st["positions"]):      # a position with no price: its gain is unknown, not zero
+        (log or (lambda m: None))("result line left out: a position has no price")
+        return None
+    diff, opened, n = round(st["value"] - size), round(sum(p["unrealized"] for p in st["positions"])), r["orders"]
+    real = diff - opened
+    if not abs(r["realized"] - real) <= 1.0 + 1e-6:      # two roundings of up to $0.50 each
+        (log or (lambda m: None))(f"result line left out: the ledger's realized {r['realized']:.2f} is not the value's {real}")
+        return None
+    return RESULT_LINE.format(diff=whole_dollars(diff), real=whole_dollars(real), open=whole_dollars(opened),
+                              comm=f"${r['commissions']:,.0f}", n=f"{n:,} filled order" + ("" if n == 1 else "s"))
+
+
+def live_steps(ml=False, news=True, probs=False, weekend=None, final=False):
     """The steps line of a live look. probs=True is the text through Fri 13 Nov 2026, which also asked for p_fill and
-    p_win on every order (for replays of those looks)."""
+    p_win on every order (for replays of those looks). final (December's end): the sleeve's last look of its last_day,
+    whose step 5 is STEP5_FINAL (text B; probs has no STEP5)."""
     s = LIVE_STEPS_PROBS if probs else LIVE_STEPS
     if ml:
         s = s.replace("with the scanner (choose", "with the forecast tool (machine-learning forecasts), the scanner (choose")
-    if weekend:                             # Week 8: the step at the last look before a weekend or market holiday
+    if weekend and not final:               # Week 8: the step at the last look before a weekend or market holiday
         assert s.count(STEP5) == 1
         s = s.replace(STEP5, f"(5) {weekend}; (6) call submit, with notes for your next look.")
+    if final and not probs:                 # December's end: no next look after this one
+        assert s.count(STEP5) == 1
+        s = s.replace(STEP5, STEP5_FINAL)
     if not news:
         s = s.replace("(1) call tape for market news; ", "(1) look at your positions; ").replace("call news, quote and stats", "call quote and stats")
     return s
@@ -854,7 +934,8 @@ def account_text(world, data, d, feats, header=None, live=None, book=False, cash
                           cash_clause=cash_clause, account=account, log=getattr(world, "log", None),
                           own_limit=look_limit(getattr(world, "OWN_LIMIT", None)),
                           fill_position=FILL_POSITION, range_line=rng, premarket=getattr(world, "PREMARKET", None),
-                          limit15=getattr(world, "LIMIT15", None) if getattr(world, "TEXT", "A") == "B" else None), st
+                          limit15=getattr(world, "LIMIT15", None) if getattr(world, "TEXT", "A") == "B" else None,
+                          exit_facts=bool(getattr(world, "EXIT_FACTS", False))), st
 
 
 # Whether the sleeve's own exposure limit is worked out for it at each look: the state's limit line (own_limit.state_line,
@@ -1002,8 +1083,26 @@ def margin_warning(a, st, mine):
             "liquidation.")
 
 
+def gain_text(p):
+    """An open gain in dollars and in percent of the shares at avg_cost, '+$124 (+11.9%)': a SHORT that fell shows a plus.
+    The row as before ('+124') where avg_cost is 0 or not finite, and for a position held at cost because no price is known
+    (at_cost): its gain is unknown, not zero."""
+    u, cost = p["unrealized"], abs(p["quantity"]) * p["avg_cost"]
+    if p.get("at_cost") or not (math.isfinite(cost) and cost > 0 and math.isfinite(u)):
+        return f"{u:+,.0f}"
+    return f"{whole_dollars(u)} ({'-' if u < 0 else '+'}{abs(100 * u / cost):.1f}%)"
+
+
+def trail_level(o):
+    """A TRAIL's stop as the broker reported it (state's trail_stop), in the stop column's own format; '-' where it gave none
+    (a held order is not at the broker)."""
+    v = o.get("trail_stop")
+    return f"{v:g}" if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 < v < 1e9 else "-"
+
+
 def render_account(st, feats, header, live=None, max_gross=2.0, book=None, shock=None, cash_clause=False, account=None,
-                   log=None, own_limit=None, fill_position=False, range_line=None, premarket=None, limit15=None):
+                   log=None, own_limit=None, fill_position=False, range_line=None, premarket=None, limit15=None,
+                   exit_facts=False):
     """The account part of a look's state text from a state dict (world.state(): value, cash, gross, net, beta_net,
     positions, orders with cancel_pending, events). Callable on a stored look file's "state" for replays. book: the
     book_risk() line, shown after the per-position risk lines. shock: shock_rule()'s line, after the margin line.
@@ -1015,7 +1114,9 @@ def render_account(st, feats, header, live=None, max_gross=2.0, book=None, shock
     figures; None, the default, is the text as before. fill_position: each fill line ends with the sleeve's position
     now (fill_position_note); False, the default, is the text as before. range_line: book_range()'s line, on its own line
     after the open orders (Week 7); None, the default, is the text as before. limit15: limit15.line()'s text (8 Dec), on
-    its own line straight after the open orders, with or without any; None, the default, is the text as before."""
+    its own line straight after the open orders, with or without any; None, the default, is the text as before. exit_facts
+    (Wed 16 Dec): each open gain in dollars with its percent of cost, and a TRAIL's current stop with its percent; every
+    column keeps its place. False, the default, is the text as before."""
     class _W:
         MAX_GROSS = max_gross
     world = _W
@@ -1056,11 +1157,12 @@ def render_account(st, feats, header, live=None, max_gross=2.0, book=None, shock
     if shock:
         lines.append(shock)
     if st["positions"]:
-        lines.append(f"Positions (sym side shares avg_cost {'last' if live else 'close'} unrealized days_held):")
+        lines.append(POSITIONS_HEAD.format(last="last" if live else "close") if exit_facts else
+                     f"Positions (sym side shares avg_cost {'last' if live else 'close'} unrealized days_held):")
         for p in st["positions"]:
             side = "LONG" if p["quantity"] > 0 else "SHORT"
             lines.append(f"  {p['symbol']} {side} {abs(p['quantity'])} {p['avg_cost']:.2f} {p['close']:.2f} "
-                         f"{p['unrealized']:+,.0f} {p['days']}")
+                         + (gain_text(p) if exit_facts else f"{p['unrealized']:+,.0f}") + f" {p['days']}")
         lines.append("  (To close a LONG, SELL its shares; to close a SHORT, BUY them back.)")
         lines.append("Risk of each position (share of the sleeve; a one-sigma day move from the vol column, in dollars):")
         for p in st["positions"]:                      # Clayton, 24 Oct: dollars at risk, which week 2's models never computed
@@ -1095,14 +1197,19 @@ def render_account(st, feats, header, live=None, max_gross=2.0, book=None, shock
         lines.append("Open orders (ref sym action qty type limit stop trail% tif status):")
         for o in st["orders"]:
             g = lambda k: "-" if o.get(k) in (None, 0) else f"{o[k]:g}"
-            lines.append(f"  {o['ref']} {o['symbol']} {o['action']} {o['quantity']} {o['type']} {g('limit')} {g('stop')} "
-                         f"{g('trail_percent')} {o['tif']} "
+            trail = exit_facts and o["type"] == "TRAIL"     # its stop now (IBKR's own level) and its percent with the sign
+            stop = trail_level(o) if trail else g("stop")
+            pct = g("trail_percent") + ("%" if trail and g("trail_percent") != "-" else "")
+            lines.append(f"  {o['ref']} {o['symbol']} {o['action']} {o['quantity']} {o['type']} {g('limit')} {stop} "
+                         f"{pct} {o['tif']} "
                          + ("held" if o.get("held") else "CANCEL-PENDING" if o.get("cancel_pending") else "working")
                          + (" close_only" if o.get("close_only") else "")
                          + (" outside_hours" if o.get("outside_hours") else "")
                          + (f" (waits for {', '.join(o['after'])})" if o.get("held") and o.get("after") else "")
                          + (f" (grows toward {co.fmt(float(o['grows_to']))} as {', '.join(o['after'])} fills)"
                             if o.get("grows_to") and o.get("after") else ""))
+        if exit_facts and any(o["type"] == "TRAIL" for o in st["orders"]):
+            lines.append(TRAIL_LINE)
         if any(o.get("held") for o in st["orders"]):   # close_only v2.1 (words: the Researcher's review)
             lines.append("  " + HELD_LINE)
         if any(o.get("cancel_pending") for o in st["orders"]):
@@ -1178,7 +1285,10 @@ def clean_order(o):
         return None, f"{act} {sym}: " + (err or "quantity is required")
     out = {"symbol": sym, "action": act, "quantity": q, "type": typ, "tif": tif}
     for k in ("limit", "stop", "trail_percent"):
-        v, err = _num(o.get(k), k)
+        v = o.get(k)
+        if k == "trail_percent" and isinstance(v, str) and re.fullmatch(r"\s*\d+(\.\d+)?\s*%\s*", v):
+            v = float(v.strip().rstrip("%"))     # "5%" as the state's TRAIL rows print it since 16 Dec: the same 5
+        v, err = _num(v, k)
         if err:
             return None, f"{act} {sym}: {err}"
         out[k] = v
@@ -1377,6 +1487,7 @@ class PaperWorld:
     OUTSIDE_HOURS = False   # Week 8: live.py sets the sleeve's outside_hours_of(meta)
     PREMARKET = None   # Week 8: live.py sets {"rows", "today"} for a sleeve with "premarket" at a look before the open
     LIMIT15 = None     # 8 Dec: live.py sets the look's 15-order line (limit15.read), shown to text B sleeves
+    EXIT_FACTS = False   # 16 Dec: live.py sets it on every sleeve (render_account's exit_facts; state's "result" for result_line)
 
     def symbols_in_play(self):
         b = self.paper.book(self.sleeve)
@@ -1456,7 +1567,12 @@ class PaperWorld:
                                # its entries still working, and those that filled since the hold (their fills count)
                                "after": [e for e in snaps if e in left or rf_co.get(e, 0.0) > float(snaps[e] or 0) + co.EPS]})
         ev = self.paper.events_since_last_look(self.gw, self.sleeve, commit=not self.dry_run) + self.paper.take_notes(self.sleeve, commit=not self.dry_run)
-        return {"value": value, "cash": b["cash"], "positions": pos, "orders": orders, "events": ev,
+        result = {}
+        if self.EXIT_FACTS:                                    # result_line's figures: the book's own, and the orders that filled
+            result["result"] = {"realized": b["realized"], "commissions": b["commissions"],
+                                "orders": len({f.get("ref") or f.get("exec_id") for f in self.paper.fills()
+                                               if f.get("sleeve") == self.sleeve})}
+        return {"value": value, "cash": b["cash"], "positions": pos, "orders": orders, "events": ev, **result,
                 "gross": gross / value if value else 0, "net": net / value if value else 0, "beta_net": bnet / value if value else 0}
 
     MAX_GROSS = 2.0   # each sleeve is its own margin account, as in sim.py: the paper account's margin is shared.

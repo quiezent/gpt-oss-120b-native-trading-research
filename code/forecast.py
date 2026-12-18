@@ -598,7 +598,7 @@ def _ondemand(gw, syms, as_of, deadline):
     return rows, why
 
 
-def _outside(gw, names, rows, notional, as_of, snote, sess, t0):
+def _outside(gw, names, rows, notional, as_of, snote, sess, t0, half=False):
     """Names outside the cache: live cost rows (as before), then risk rows scored on demand (added to `rows`) and, during
     the session, their session ranges (added to `sess`). Runs after the cached names' session ranges and 8-K check, so it
     never delays or blanks them; every gateway request it makes is refused ONDEMAND_BUDGET_S after the call's start t0
@@ -619,23 +619,165 @@ def _outside(gw, names, rows, notional, as_of, snote, sess, t0):
             sess.update({s: "session ranges skipped (time cap)" for s in scored})
         else:
             hint = {s: r["iv_pct"] / 100 for s, r in scored.items() if r.get("iv_pct")}
-            why_s, more = _session(cg, list(scored), hint)
+            why_s, more = _session(cg, list(scored), hint, half=True) if half else _session(cg, list(scored), hint)
             sess.update(more or {s: why_s for s in scored})       # a failure as a whole: its reason in each row's note
     return costs, why
 
 
-def _session(gw, syms, iv_hint=None):
-    """In-session ranges (next 60 minutes, rest of day) from ml_research/intraday.py, 09:30-16:00 ET on full days only.
-    Returns (header note, {symbol: (next60, lo, hi, rest, lo, hi) or error text})."""
+# ---------------------------------------------------------------- ML5.4 H: the half day
+# ML5.4, item H (DECEMBER_PREREG.md, section "ML5.4", H1-H3 and its Result; Clayton approved the three additions, Sat 12
+# Dec 2026). The one place for the half day's constants: forecast3 and forecast4 read them from here.
+# The factors the code multiplies by are the stated ones (words.py's THIRD VERSION, Sat 12 Dec 2026): 0.55, 0.78, 0.56
+# (the fitted medians were 0.5489, 0.7818 and 0.5580: week8/ml54/bt_half/part2_out.json, part3_out.json).
+# The words are copied unchanged, character for character, from
+#   C:/Claude/Trader-models/runs/ml/research/week8/ml54/words.py (the Trading Model Researcher's, fourth version).
+HALF_SESSION = "session ranges at the {hhmm} look, to the 13:00 ET close"
+HALF_LINE = (
+    "half day: the market closes at 13:00 ET today. range1, the uncorrected range1 a note quotes, move$ and sleeve% "
+    "are the full-session figures times {r1}, the median of realised over forecast across the validated universe on "
+    "{r1_days} past half days; in a row whose note says bond, credit or currency fund, or outside the validated "
+    "universe, these are not scaled (for stocks outside it, realised was {o1} of range1 at the median on the one half"
+    " day measured). next60 and rest_of_day are the intraday model's figures times {n60} and {rod} in every row, the "
+    "same measure on {s_days} past half days; rest_of_day runs to 13:00 ET, and next60 is given only at the looks "
+    "from 10:00 to 11:30 ET. absr1 is not scaled: on the one past half day measured, the realised move was {a1} of it"
+    " at the median.")
+HALF_LINE_PRE = (
+    "half day: the market closes at 13:00 ET today. range1, the uncorrected range1 a note quotes, move$ and sleeve% "
+    "are the full-session figures times {r1}, the median of realised over forecast across the validated universe on "
+    "{r1_days} past half days; in a row whose note says bond, credit or currency fund, or outside the validated "
+    "universe, these are not scaled (for stocks outside it, realised was {o1} of range1 at the median on the one half"
+    " day measured). absr1 is not scaled: on the one past half day measured, the realised move was {a1} of it at the "
+    "median.")
+HALF_FIGURES = {"r1": "0.55", "r1_days": 4, "n60": "0.78", "rod": "0.56", "s_days": 3, "a1": "0.70", "o1": "0.71"}
+HALF_R1 = 0.55          # range1, its 10-90% range and the "uncorrected" range1 a correction note quotes (so move$ and
+                        # sleeve% follow); NOT applied to a bond, credit or currency fund's row (_half_bondfx) nor to a
+                        # row outside the validated universe (_half_outside; words.py's fourth version)
+HALF_N60 = 0.78         # next60 and its 10-90% range, at the half-hour slots 10:00, 10:30, 11:00 and 11:30 ET only;
+                        # at the 09:30 slot and from the 12:00 slot next60 is printed as a missing figure
+HALF_ROD = 0.56         # rest_of_day and its 10-90% range, slots 09:30 to 12:30 ET
+HALF_CLOSE_MIN = 13 * 60        # the half day's close, minutes after midnight ET
+HALF_N60_FROM_MIN = 10 * 60     # next60 is given from the 10:00 slot (clock 10:00) ...
+HALF_N60_END_MIN = 12 * 60      # ... to the 11:30 slot (clock 11:59); from 12:00 it is not given
+HALF_UNC = re.compile(r"\(uncorrected ±(\d+(?:\.\d+)?)\)")   # the figure events.note quotes: "range1 corrected for an
+                                # earnings 8-K | an 8-K | a headline (uncorrected ±X)", X = round(shipped / 2, 2):g
+
+
+def _half_bondfx(sym, row):
+    """ML5.4 H: True for a bond, credit or currency fund's row, by the code's own test, bondfx.group: a listed fund by symbol
+    (bondfx.GROUPS: TLT IEF SHY TIP LQD HYG UUP FXE; compute() and sim_provider() give those rows their clause), or an ETF or
+    ETN outside the cache whose IBKR long name has a bond or credit term, or a currency term without HEDGED/HDG, and no
+    leveraged or inverse term (_ondemand reads the group from the on-demand document and _flags writes bondfx.clause's words,
+    "bond, credit or currency fund", into the row's note exactly when bondfx.group gives a group; the document's long name
+    and type are not kept in the row, so the note's clause is how run() reads that test's result for such a row)."""
+    return bool(bondfx.group(sym)) or "bond, credit or currency fund" in (row.get("note") or "")
+
+
+HALF_OUTSIDE_WORDS = "outside the validated universe"   # _flags's opening words for a row scored on request
+
+
+def _half_outside(row):
+    """ML5.4 H (words.py's fourth version): True for a row whose note carries _flags's words "outside the validated
+    universe" (a stock or a fund scored on request). Its range1, range1's 10-90% range, the note's "uncorrected" figure,
+    move$ and sleeve% are not scaled, as a bond, credit or currency fund's are not; its next60 and rest_of_day are."""
+    return HALF_OUTSIDE_WORDS in (row.get("note") or "")
+
+
+def _half_note(note, shipped):
+    """ML5.4 H: the note with every "(uncorrected ±X)" figure (events.note's form, for the 8-K and the headline corrections)
+    scaled by HALF_R1 and formatted as the note formats it (round(value / 2, 2), then :g). shipped: the uncorrected range1
+    the events row carried (range1_shipped_pct, a full span), used when X is that figure as the note printed it; any other
+    X is scaled from its printed value (X * HALF_R1, rounded to 2 decimals)."""
+    def sub(m):
+        x = m.group(1)
+        if isinstance(shipped, (int, float)) and not isinstance(shipped, bool) and math.isfinite(shipped) \
+                and f"{round(shipped / 2, 2):g}" == x:
+            v = round(shipped * HALF_R1 / 2, 2)
+        else:
+            v = round(float(x) * HALF_R1, 2)
+        return f"(uncorrected ±{v:g})"
+    return HALF_UNC.sub(sub, note or "")
+
+
+def _now_et():
     from datetime import datetime
     from zoneinfo import ZoneInfo
-    now = datetime.now(ZoneInfo("America/New_York"))
+    return datetime.now(ZoneInfo("America/New_York"))
+
+
+def _half_days(log=False):
+    """live.HALF_DAYS, or an empty set when live cannot be imported (every day is then a full day). With log (forecast.run's
+    one half_scope call a tool call), a failed import writes ONE line through LOG saying half-day detection is off and
+    why; the later asks of the same call (forecast3, forecast4, _session's guard) stay silent, so a call logs it once."""
+    try:
+        import live                                     # inside: live imports forecast
+        return set(live.HALF_DAYS)
+    except Exception as e:                              # noqa: BLE001 - no half day known: every day is a full day
+        if log:
+            try:
+                LOG(f"half-day detection is off: live could not be imported ({type(e).__name__}: {str(e)[:120]}); "
+                    f"every day is treated as a full day".replace("\n", " "))
+            except Exception:                           # noqa: BLE001 - logging never costs the call
+                pass
+        return set()
+
+
+def _next_session(as_of):
+    """The session after the close of as_of ("YYYYMMDD"), "YYYY-MM-DD": weekdays less live.HOLIDAYS (_prev_session's
+    calendar, the other way)."""
+    try:
+        from live import HOLIDAYS                     # inside: live imports forecast
+    except Exception:                                 # noqa: BLE001
+        HOLIDAYS = set()
+    d = date(int(as_of[:4]), int(as_of[4:6]), int(as_of[6:8])) + timedelta(days=1)
+    while d.weekday() >= 5 or d.isoformat() in HOLIDAYS:
+        d += timedelta(days=1)
+    return d.isoformat()
+
+
+def half_scope(as_of, now=None, log=False):
+    """ML5.4 H's scope: True when the ET date of `now` (the clock when None) is a half day (live.HALF_DAYS) AND the session
+    range1 forecasts, the next session after the table's as-of close, is that same day. A half day whose table is for
+    another session (a failed or late morning refresh leaves an older close) changes nothing; with log, one LOG line
+    says so (forecast.run logs it once a call; forecast3 and forecast4 ask again without logging)."""
+    now = now or _now_et()
+    today = now.strftime("%Y-%m-%d")
+    if today not in _half_days(log=log):
+        return False
+    try:
+        nxt = _next_session(str(as_of))
+    except Exception as e:                              # noqa: BLE001 - an as-of the guard cannot read: nothing changes
+        nxt = f"unreadable ({type(e).__name__})"
+    if nxt == today:
+        return True
+    if log:
+        try:
+            LOG(f"half day {today}: the table is as of the {as_of} close, whose next session is {nxt}, not today; "
+                f"nothing is scaled and the half-day lines are not printed")
+        except Exception:                               # noqa: BLE001 - logging never costs the call
+            pass
+    return False
+
+
+def _half_scale(x, f):
+    return x * f if isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) else x
+
+
+def _session(gw, syms, iv_hint=None, half=False):
+    """In-session ranges (next 60 minutes, rest of day) from ml_research/intraday.py, 09:30-16:00 ET on full days only.
+    ML5.4 H: with half (half_scope holds), 09:30-13:00 ET on the half day, rest_of_day and its 10-90% range times HALF_ROD
+    (every slot, 09:30 to 12:30), next60 and its 10-90% range times HALF_N60 at the slots 10:00 to 11:30 (clock 10:00 to
+    11:59) and None (printed na, as the table prints a missing figure) at the 09:30 slot and from the 12:00 slot on, under
+    HALF_SESSION's label; from 13:00 ET as outside the session on a full day.
+    Returns (header note, {symbol: (next60, lo, hi, rest, lo, hi) or error text})."""
+    now = _now_et()
     mins = now.hour * 60 + now.minute
     if now.weekday() >= 5 or not (9 * 60 + 30 <= mins < 16 * 60):
         return "session ranges from 09:30 ET", {}
+    if half and mins >= HALF_CLOSE_MIN:
+        return "session ranges from 09:30 ET", {}
     try:
         import live
-        if now.strftime("%Y-%m-%d") in live.HALF_DAYS:
+        if not half and now.strftime("%Y-%m-%d") in live.HALF_DAYS:
             return "no session ranges on half-days (not validated)", {}
     except Exception:                                   # noqa: BLE001
         pass
@@ -654,6 +796,12 @@ def _session(gw, syms, iv_hint=None):
         q = lambda lab: (r.get(f"{lab}_range_pct_10_50_90") or [None, None, None])
         res[s] = (r.get("next60_range_pct"), q("next60")[0], q("next60")[-1],
                   r.get("rest_of_day_range_pct"), q("rest_of_day")[0], q("rest_of_day")[-1])
+        if half:                                        # ML5.4 H3: the half day's factors; next60 at the 10:00-11:30 slots only
+            n60 = tuple(_half_scale(x, HALF_N60) for x in res[s][:3]) \
+                if HALF_N60_FROM_MIN <= mins < HALF_N60_END_MIN else (None, None, None)
+            res[s] = n60 + tuple(_half_scale(x, HALF_ROD) for x in res[s][3:])
+    if half:
+        return HALF_SESSION.format(hhmm=f"{now:%H:%M}"), res
     return f"session ranges at the {now:%H:%M} look", res
 
 
@@ -717,12 +865,14 @@ def run(gw, args, sleeve_value=None, look=None):
         head += " (stale: not from the last session)"
     rows = fc.get("rows") or {}
     covered = [s for s in syms if s in rows]
+    half = not sim and half_scope(as_of, log=True)  # ML5.4 H: live looks only (the simulator has no clock of its own)
     if sim:                                         # rl4's intraday simulator serves its look's OOS session ranges
         snote, sess = gw.session_ranges(covered) if hasattr(gw, "session_ranges") else ("session ranges from 09:30 ET", {})
     else:
-        snote, sess = _session(gw, covered)
+        snote, sess = _session(gw, covered, half=True) if half else _session(gw, covered)   # a full day: the call as before
     head += f"; {snote}"
     m = fc.get("market") or {}
+    shipped = {}                                    # ML5.4 H: the uncorrected range1 a correction note quotes, by symbol
     if not sim:
         from ml_research import events, macro_feats
         try:
@@ -732,6 +882,8 @@ def run(gw, args, sleeve_value=None, look=None):
             for s, e in (ev.get("rows") or {}).items():
                 if s in rows:
                     _apply_event(rows[s], e)
+                    if half and e.get("range1_event_pct") is not None:
+                        shipped[s] = e.get("range1_shipped_pct")
             if ev.get("notes"):
                 head += "; events: " + "; ".join(ev["notes"])[:300]
         except Exception as e:                          # noqa: BLE001 - range1 stays uncorrected
@@ -745,7 +897,8 @@ def run(gw, args, sleeve_value=None, look=None):
     costs, why = {}, {}
     outside = [s for s in syms if s not in rows]
     if outside and not sim:
-        costs, why = _outside(gw, outside, rows, notional, as_of, snote, sess, t0)
+        costs, why = (_outside(gw, outside, rows, notional, as_of, snote, sess, t0, half=True) if half
+                      else _outside(gw, outside, rows, notional, as_of, snote, sess, t0))
     if m.get("spy_vol20_pct"):
         rng = lambda k: "-".join(f"{x:g}" for x in (m.get(k) or []) if x is not None) or "na"
         mline = (f"market: SPY vol20 {m['spy_vol20_pct']:g}% (10-90 {rng('spy_vol20_10_90_pct')}) vol5 "
@@ -769,7 +922,9 @@ def run(gw, args, sleeve_value=None, look=None):
             "absr1 the expected size of the close-to-close move (gap included, so usually larger)."]
     else:                                           # fix 4: the same look's later calls (this call's own size and sleeve)
         legend = [f"cost_bps and move$ for a ${notional:,.0f} order, sleeve% of a ${sleeve:,.0f} sleeve ({src}); {LEGEND_REF}"]
-    lines = [head, mline] + ([m["macro"]] if m.get("macro") else []) + legend + [cols + " note"]
+    # ML5.4 H: one header line after the market line (forecast3 and forecast4 put their "market now" line between them)
+    hline = [(HALF_LINE if sess else HALF_LINE_PRE).format(**HALF_FIGURES)] if half else []
+    lines = [head, mline] + hline + ([m["macro"]] if m.get("macro") else []) + legend + [cols + " note"]
     f = lambda x: "na" if x is None else f"{x:g}"
     h = lambda x: "na" if x is None else f"{round(x / 2, 2):g}"          # a high-low span shown as a ± half-span
     outside = []
@@ -778,6 +933,12 @@ def run(gw, args, sleeve_value=None, look=None):
         if not r:
             outside.append(s)
             continue
+        if half and not _half_bondfx(s, r) and not _half_outside(r):     # ML5.4 H2: range1 and its 10-90% range (so
+            r = dict(r, **{k: _half_scale(r.get(k), HALF_R1) for k in ("range1_pct", "range1_lo", "range1_hi")},  # move$,
+                     note=_half_note(r.get("note"), shipped.get(s)))      # sleeve%) times HALF_R1, and the note's
+                                                                          # uncorrected figure; not a bond, credit or
+                                                                          # currency fund's row, nor one outside the
+                                                                          # validated universe
         c = costs[s] if s in costs else _cost_row(r, notional)       # scored outside names: live cost at this notional
         cc = (f"{f(c['spread_bps'])}({f(c['spread_bps_10'])}-{f(c['spread_bps_90'])}) {f(c['cost_bps'])}({f(c['cost_bps_10'])}-"
               f"{f(c['cost_bps_90'])}) {c['tier']} {f(c['adv_usd_m'])}") if c else "na na na na"

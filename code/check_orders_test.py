@@ -28,6 +28,15 @@ import types
 from datetime import datetime
 from pathlib import Path
 
+import tws
+
+
+def _no_broker(*a, **k):
+    raise RuntimeError("check_orders_test: no broker")
+
+
+tws.Gateway = _no_broker                    # live.look's wiring test opened trader-checkquote (client 20) on the real Gateway at
+                                            # each run from 3 to 12 Dec (found by the suite's guard, 12 Dec)
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 

@@ -227,7 +227,7 @@ forecast5.LOG = GOT.append
 forecast.LOG("calendar clause off for X: test")
 forecast5.LOG = real5
 check("b. forecast.LOG reaches forecast5.LOG as set at call time", GOT == ["calendar clause off for X: test"], GOT)
-check("b. forecast5.VERSION is ML5.3", forecast5.VERSION == "ML5.3")
+check("b. forecast5.VERSION is ML5.4", forecast5.VERSION == "ML5.4")
 
 # WORDS 1 (c), the Researcher's rulings of 10 Dec: RECORD_EARN's sentence (ML5.1's bracket, then ML5.2's ruled F, then
 # S2 inside it); DESC_EARN: ML5.1's with S1 (the code raises gap1 and names a held name only for a release dated today

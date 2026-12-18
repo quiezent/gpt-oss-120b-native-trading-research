@@ -71,6 +71,29 @@ gap1 "na" still names the date. A name whose cost read failed has a "not covered
 and the line still names it (the ML5.3 review; 0 such held names on the record). The widening is BRIEF7's, unchanged: it needs the name's own
 daily bars (trader._daily, data/bars) with an unbroken run of 120 nights; an outside name without them is left out of the
 history and the sentence then names it without the widened figures (as for any reporting name left out).
+
+ML5.4 (from Thu 17 Dec 2026; the rules, backtests and decisions: week8/DECEMBER_PREREG.md, section "ML5.4"; the words:
+week8/ml54/words.py, copied below unchanged; the byte copy before it is checks/frozen_dec_331359fb/forecast5.py). The book
+may carry "last_day" (YYYY-MM-DD; live.book_for adds it on a day the sleeve's end is told, live.end_told, before its last
+day). N is the number of sessions after the book's today through last_day on events.calendar()'s list (the module's own
+session calendar, as forecast3.next_session reads it); today must be a session before last_day, and last_day a session.
+  - T (toend_line): with 2 <= N <= 6, every forecast table of a call (not once a look) ends with TOEND_LINE, after the last
+    row and before the book line. One item per row with a numeric vol20 above 0 (the vol20% column, found by the header),
+    in row order; none for a "not covered" line, a cost-only row (its vol20 is na), a bond, credit or currency fund (its
+    note carries bondfx's clause "bond, credit or currency fund", or its symbol is one of bondfx.GROUPS), a fund outside
+    the validated universe (OUTSIDE_FUND_WORDS in its note) or a leveraged, inverse or volatility product
+    (LEVERAGED_WORDS). Figures: q * vol20 / 100 / sqrt(252) * sqrt(N) * 100, formatted as the table's ± figures (round to
+    2 decimals, then :g). TOEND_ITEM_EARN when the row's note gives an earnings date that falls, or may fall, between
+    today's close and the last day's close (toend_earn_day; the third version of the words, 12 Dec).
+  - B (in book_parts): with 2 <= N <= 6 and a name kept, BOOK_END (BOOK_END_NOQ without the scaled figures) after the
+    next-open sentence; _to_end is week8/ml54/bt_book/book_to_end.py's book_to_end, lifted.
+  - E (in book_parts, from earn_read's "ahead"): with N >= 1, BOOK_AHEAD after B (or after the next-open sentence), the
+    held names whose row note (built as for tonight's read) matches forecast3.CAL or EST with a date later than the next
+    session's open and on or before last_day; BOOK_AHEAD_NA when the read fails as tonight's does.
+  - A failure in T, B or E costs that piece only (one LOG line), never the table, the book line or the call. Without a
+    last_day every output is ML5.3's, except the description (DESC_END; DESC_SESSION_OLD replaced by DESC_SESSION_NEW)
+    and the record (three bullets; RECORD_OLD_HALF replaced by RECORD_NEW_HALF), which run() now serves with or without
+    a book (a sleeve's last day has none).
 """
 
 import copy
@@ -89,12 +112,16 @@ import forecast
 import forecast3
 import forecast4
 
-VERSION = "ML5.3"                                 # recorded on looks, not shown to models (ML5.1, Thu 10 Dec 2026, a fix: forecast._flags
+VERSION = "ML5.4"                                 # recorded on looks, not shown to models (ML5.1, Thu 10 Dec 2026, a fix: forecast._flags
                                                   # names an Alpha Vantage calendar report on a stock outside the validated universe;
                                                   # ML5.2, Thu 10 Dec 2026: such a report with a time of day raises gap1 as for a
                                                   # validated name, and the book line's earnings sentence covers a held outside stock;
                                                   # ML5.3, Fri 11 Dec 2026, a fix: one stock test for the row and the book line, and
-                                                  # an outside stock's cost-only row gets the calendar clause)
+                                                  # an outside stock's cost-only row gets the calendar clause;
+                                                  # ML5.4, from Thu 17 Dec 2026, three additions approved by Clayton (12 Dec):
+                                                  # on a told day before the sleeve's last day (the book's last_day), a to_end
+                                                  # line after each table, the book to the last day and the held names'
+                                                  # earnings dates up to it in the book line; DECEMBER_PREREG.md, "ML5.4")
 ET = ZoneInfo("America/New_York")
 forecast.LOG = lambda msg: LOG(msg)              # ML5.1: forecast._flags's failed calendar reads go where this module's lines go
 
@@ -138,6 +165,105 @@ RECORD_EARN_FIGURES = {'me': '6.4', 'me1': '2.7'}    # filled by fill_figures.py
 RECORD_EVENTS_FIGURES = {'ph': '6.1%', 'rh': 10, 'n': 220, 'prh': '5%', 'en': '4,820', 'enn': 171, 'pe': '11.9%', 'peh': '14.7%', 'pes': '5.7%', 'pesh': '8.4%', 'pe15': '21.6%', 'peh15': '27.9%', 'pes15': '4.4%', 'pesh15': '9.6%', 'ena': '867', 'enna': 25, 'pea': '8.9%', 'peah': '27.3%', 'pesa': '6.0%', 'pesah': '19.4%', 'pna': '8.9%', 'pnah': '9.1%', 'rn': 54, 'rnn': 15, 'ra': 3, 'rb': 2, 'rql': '1.18'}    # filled by fill_figures.py (track/track.json, eval/eval.json, eval/split/events.json, ml4_gap1_model.json)
 BOOK_RECORD_FIGURES = {'bk': 220, 'bn': '48,049', 'bnn': 279, 'pr': '5.3%', 'pw': '0.3%', 'pbig': '36%', 'n': 220, 'd0': '14 Oct', 'd1': '24 Nov 2026', 'nn': 28, 'a': 19, 'pa': '9%', 'c': 7, 'pc': '3%', 'dates': '5 Nov and 20 Nov 2026', 'errb': '0.4%', 'rb': '0.70', 'err': '0.8%', 'r': '0.87', 'r0': '0.41', 'n0': 181, 'dcut': '20 Nov'}    # filled by fill_figures.py (track/track.json, eval/eval.json, eval/split/events.json, ml4_gap1_model.json)
 
+# ---------------------------------------------------------------- ML5.4's words (week8/ml54/words.py; character for character)
+TOEND_LINE = (
+    "to_end ±(10-90): the size of each symbol's move from today's close to the close of {last}, your sleeve's last day "
+    "({n} sessions after today), up or down, median and 10-90% range, % of the price: {items}")
+TOEND_ITEM = "{sym} {q50}({q10}-{q90})"
+TOEND_ITEM_EARN = "{sym} {q50}({q10}-{q90}), not adjusted for the earnings date {day} in its note"
+TOEND_Q = {2: (0.1088, 0.5949, 1.5992), 3: (0.1110, 0.6037, 1.6140), 4: (0.1129, 0.6088, 1.6056),
+           5: (0.1136, 0.6125, 1.6059), 6: (0.1135, 0.6161, 1.6056)}
+BOOK_END = (
+    "Held fixed to the close of {last}, your sleeve's last day ({n} sessions after today): over the {w} windows of "
+    "{n} sessions up to the {end} close, the sleeve's move with today's positions from one close to the close {n} "
+    "sessions later ranged from {lo} (from the {lo_date} close) to {hi} (from the {hi_date} close) of the "
+    "sleeve{left}; scaled to its volatility of recent days, its 5th-percentile window is {q} and its 95th-percentile "
+    "window {q95}. The windows overlap, and the figures are not adjusted for an earnings date inside the {n} "
+    "sessions.")
+BOOK_END_NOQ = (
+    "Held fixed to the close of {last}, your sleeve's last day ({n} sessions after today): over the {w} windows of "
+    "{n} sessions up to the {end} close, the sleeve's move with today's positions from one close to the close {n} "
+    "sessions later ranged from {lo} (from the {lo_date} close) to {hi} (from the {hi_date} close) of the "
+    "sleeve{left}. The windows overlap, and the figures are not adjusted for an earnings date inside the {n} "
+    "sessions.")
+BOOK_AHEAD = ("Earnings dates of held names in this tool's notes, later than the {d1} open and on or before {last}: "
+              "{items}.")
+BOOK_AHEAD_ITEM = "{sym} {day} {when} ({src}), {share} of its gross"
+BOOK_AHEAD_NA = "Whether a held name has an earnings date on or before its last day could not be read."
+DESC_END = (
+    " On the days your sleeve has been told its last day, up to two sessions before it, a forecast table also ends with "
+    "a to_end line, the size of the move from today's close to the last day's close for each of its symbols that has "
+    "that figure, and the book line adds how far the whole sleeve moved over as many sessions with today's positions "
+    "held fixed. Up to the day before the last day the book line also lists earnings dates of held names later than "
+    "the next session's open and on or before the last day, when this tool's note times the date before the open or after the close. On a "
+    "half day (13:00 ET close), when the table is as of the close before it, a header line "
+    "says how range1, next60 and rest_of_day are scaled to the short session.")
+DESC_SESSION_OLD = "next60 and rest_of_day ±(10-90), 09:30-16:00 ET:"
+DESC_SESSION_NEW = "next60 and rest_of_day ±(10-90), 09:30-16:00 ET (to 13:00 ET on a half day):"
+RECORD_OLD_HALF = "ETFs and half-days were not validated."
+RECORD_NEW_HALF = "ETFs were not validated; half days are in the half-day item below."
+RECORD_TOEND = (
+    "- to_end line: for a stock, or an ETF of the validated universe, whose note does not say bond, credit or currency "
+    "fund: the 10th, 50th and 90th percentile of past moves over that many sessions, measured in units of vol20 as a "
+    "daily figure times the square root of the number of sessions, times the vol20 printed in the row. A row whose "
+    "note says bond, credit or currency fund, or marks an ETF outside the validated universe (the leveraged, inverse "
+    "and volatility products are among those), gets no figure. Computed after the fact on the validated universe (every start day from 29 Aug 2025 to 8 Dec 2026, windows "
+    "of 2 to 6 sessions without an earnings release, which overlap; in that test the scale was vol20 as of each close): "
+    "the 10-90% range held 80.7% to 81.1% of moves, by horizon; 80.3% to 80.8% for the ETFs that get a figure; 78.3% "
+    "for 40 stocks outside the "
+    "validated universe, and 72.8% to 75.0% on their last 60 start days. On windows that held an earnings release it "
+    "held 54% (2 sessions) to 69% (6 sessions), which is why a name whose note carries an earnings date that falls, or "
+    "may fall, between today's close and the last day's close is marked not adjusted. A half day counts as one session.")
+RECORD_BOOK_END = (
+    "- book line, to the last day: the night sentence's method on closes. The sleeve's move over that many sessions "
+    "with today's shares fixed, on each name's own daily bars; each past window is scaled by the book's volatility at"
+    " the last close over its volatility at the window's start (the same exponentially weighted measure, on its daily"
+    " close-to-close moves); nothing is adjusted for an earnings date inside the window. Computed after the fact, in "
+    "a rolling backtest of 220 recorded books, each held fixed on earlier days (240,067 book-windows of 2 to 6 "
+    "sessions on 279 start days, which overlap): the move was below the 5th-percentile figure on 5.3% and above the "
+    "95th on 6.9%. For windows that started 2 to 6 sessions before the day a book was recorded it was above on 22.0%:"
+    " a book is recorded after its names have moved. From the close of the day a book was recorded, held fixed, with "
+    "the figure made at the close before as the tool makes it: below on 6.4% and above on 5.5% of 909 book-windows. A"
+    " sleeve does not hold its book fixed. The earnings list gives, for each held name, the date this tool's note for"
+    " that name carries, by the same read as tonight's sentence, when the date has a time of day before the open or "
+    "after the close; an estimate marked overdue, timed during the session or dated on a closed day, and a calendar "
+    "date without a time of day, are not listed. A half day counts as one session in the windows.")
+RECORD_HALF = (
+    "- half day: range1 times 0.55, the median of realised over forecast across the validated universe on 4 past half"
+    " days (2,090 name-sessions; 0.549 before rounding). Computed after the fact, each half day scored with the "
+    "factor from the other three (0.54 to 0.55): its 10-90% range held 82.6%, with 14.1% above and 3.3% below; "
+    "unscaled it held 48.8%. In a row whose note says bond, credit or currency fund, or outside the validated "
+    "universe, range1 is not scaled: on the one half day looked at, 27 Nov 2026, realised over printed ran from 0.58 "
+    "to 1.09 for 8 such funds, and its median was 0.71 for 92 stocks outside the validated universe (scaled by 0.55 "
+    "their range would have held 66.3%, with 33.7% above; unscaled it held 81.5%, with 18.5% below). On 3 past half "
+    "days, each scored with the factor from the other two (0.55 to 0.57, and 0.77 to 0.79), rest_of_day, to 13:00 ET,"
+    " held 84.2% (10,927 name-looks) and next60 held 81.9% to 87.1% at the looks from 10:00 to 11:30 ET, where it is "
+    "given; the code uses 0.56 and 0.78, in every row. At the 12:00 ET look next60 held 51.7%, and at the 09:30 ET "
+    "look, in a replay of 27 Nov 2026 with those factors, it printed above rest_of_day, which contains it, on 245 of "
+    "521 names (on 282 before rounding). The intraday model was fitted on sessions after two of those three half "
+    "days; on the third alone next60 held 81.5% over all its looks and rest_of_day 85.5%. absr1 is not scaled: on the"
+    " one past half day with a record, the realised move was 0.70 of the printed figure at the median (518 names).")
+TOEND_MIN, TOEND_MAX = 2, 6     # T and B print with 2 to 6 sessions after today through last_day (17-22 Dec 2026)
+AHEAD_MIN = 1                   # E prints with 1 or more (17-23 Dec 2026)
+BONDFX_WORDS = "bond, credit or currency fund"    # bondfx.clause's opening words: the row's vol20 is the bond and FX model's
+COST_ONLY_WORDS = "; cost from live data (rough)"  # forecast._cost_only_line's words: a cost-only row (vol20 na)
+# T's rows (words.py, under TOEND_Q), by the code's own classification and the row's own note words:
+#  - a row of ML2's cache (the validated universe, lists/universe523.txt: S&P stocks and the ETFs of lists/etfs.txt, no
+#    leveraged, inverse or volatility ETF) is a stock or an ETF of the validated universe; its vol20 is the pooled stock and
+#    equity-ETF model's, except the 8 listed bond, credit and currency funds (bondfx.GROUPS, whose note opens with
+#    BONDFX_WORDS): an item, those 8 aside;
+#  - a row scored on request (outside the validated universe) is a fund when IBKR's contract type is ETF or ETN
+#    (forecast._is_etf); forecast._flags then writes OUTSIDE_FUND_WORDS into its note, and for a leveraged, inverse or
+#    volatility fund (bondfx.LEVERAGED on IBKR's long name) LEVERAGED_WORDS, for a bond, credit or currency fund
+#    (bondfx.group) BONDFX_WORDS: no item for any of them. Any other scored row is a stock ("no 8-K earnings correction"):
+#    an item.
+OUTSIDE_FUND_WORDS = "outside the validated universe (an ETF"      # forecast._flags's words for an ETF or ETN outside it
+LEVERAGED_WORDS = "leveraged, inverse or volatility product"       # forecast._flags's words for such a fund
+# the earnings dates a row note prints (events.note's calendar and estimate forms; forecast._calendar_clause's outside forms)
+NOTE_CAL = forecast3.CAL                                                  # (day, after close|before open)
+NOTE_EST = re.compile(r"next earnings est\. (\d{4}-\d{2}-\d{2}) \(([^)]*)\)")    # (day, when | overdue | during session ...)
+NOTE_OUT = re.compile(r"Alpha Vantage calendar: earnings (\d{4}-\d{2}-\d{2})(?: (after close|before open)|, time of day not given)")
+
 SESSIONS = 500                  # nights at most (book_range's rule: the last 500 sessions before today)
 MIN_SESSIONS = 120              # a name is kept only with an unbroken run of at least this many sessions
 Q_PCT = 5                       # numpy.percentile(scaled nights, 5): "its 5th-percentile night is {q}"
@@ -173,9 +299,10 @@ def _filled(template, figures):
 
 
 def description5(figures=None):
-    """BOOK_DESC + DESC_EARN, plus DESC_MEASURED once its figures are filled (never with unfilled braces)."""
+    """BOOK_DESC + DESC_EARN, plus DESC_MEASURED once its figures are filled (never with unfilled braces), then (ML5.4)
+    DESC_END."""
     m = _filled(DESC_MEASURED, figures)
-    return BOOK_DESC + DESC_EARN + (m or "")
+    return BOOK_DESC + DESC_EARN + (m or "") + DESC_END
 
 
 def book_record(figures=None, earn_figures=None, events_figures=None):
@@ -186,10 +313,20 @@ def book_record(figures=None, earn_figures=None, events_figures=None):
                                                                    (RECORD_EVENTS, events_figures)))
 
 
-DESCRIPTION5 = forecast4.DESCRIPTION + " " + description5(DESC_MEASURED_FIGURES)
+# ML5.4: in what ML5 serves, one older phrase of ML4's description and one older sentence of ML4's record are replaced
+# (words.py); ML4's own module text (forecast4.DESCRIPTION, forecast4.TRACK_RECORD) is not edited. Each older string must
+# occur exactly once in the text it is replaced in: a change of the older text stops the import here.
+for _old, _text, _where in ((DESC_SESSION_OLD, forecast4.DESCRIPTION, "forecast4.DESCRIPTION"),
+                            (RECORD_OLD_HALF, forecast4.TRACK_RECORD, "forecast4.TRACK_RECORD")):
+    if _text.count(_old) != 1:                      # an assert that python -O cannot remove
+        raise ImportError(f"ML5.4: {_old!r} occurs {_text.count(_old)} times in {_where}, not once")
+DESCRIPTION5 = (forecast4.DESCRIPTION.replace(DESC_SESSION_OLD, DESC_SESSION_NEW) + " "
+                + description5(DESC_MEASURED_FIGURES))
 SPEC = {"name": forecast4.SPEC["name"], "description": DESCRIPTION5,
         "parameters": copy.deepcopy(forecast4.SPEC["parameters"])}
-TRACK_RECORD = forecast4.TRACK_RECORD + "\n" + book_record(BOOK_RECORD_FIGURES, RECORD_EARN_FIGURES, RECORD_EVENTS_FIGURES)
+TRACK_RECORD = (forecast4.TRACK_RECORD.replace(RECORD_OLD_HALF, RECORD_NEW_HALF) + "\n"
+                + book_record(BOOK_RECORD_FIGURES, RECORD_EARN_FIGURES, RECORD_EVENTS_FIGURES)
+                + "\n" + RECORD_TOEND + "\n" + RECORD_BOOK_END + "\n" + RECORD_HALF)      # ML5.4: three bullets, one a line
 compute = forecast4.compute
 
 
@@ -420,7 +557,8 @@ def _hist(held, value, today, em=None):
                       q95_pct + (math.sqrt(q95_pct ** 2 + b2) - abs(q95_pct)))
     facts.update(n=n, nights=nights.tolist(), lo=float(nights[jlo]), hi=float(nights[jhi]), q=q, q_pct=q_pct,
                  q95=q95, q95_pct=q95_pct, qe=qe,
-                 run=len(xrun), lo_date=cal[idx[jlo] - 1], hi_date=cal[idx[jhi] - 1], end=cal[-1], spy=spy_m, share=share)
+                 run=len(xrun), lo_date=cal[idx[jlo] - 1], hi_date=cal[idx[jhi] - 1], end=cal[-1], spy=spy_m, share=share,
+                 left_clause=lt)                          # ML5.4: B's {left} is this sentence's own clause
     with np.errstate(all="ignore"):                       # an overflow is caught by the finite check below, not warned
         pcts = [float(100 * nights[jlo] / value), float(100 * nights[jhi] / value),
                 0.0 if q_pct is None else q_pct, share, min(spy_m), max(spy_m), 0.0 if q95_pct is None else q95_pct,
@@ -553,7 +691,9 @@ def earn_read(gw, text, book):
     forecast3._earn(forecast._calendar_clause(name, today, now, snapshot), night) gives a kind; a row the clause cannot
     word costs that name only (one LOG line, not named; forecast._flags gives its row no clause either, so gap1 is not
     raised for it), never the other names' read; so does a name _outside_stock cannot test (one LOG line, not named). gw is
-    never called; no network, no file written."""
+    never called; no network, no file written.
+    ML5.4: when the book carries a last_day, the dict also has "ahead": {held symbol: [day, when, kind]} from the same
+    notes (_ahead_add: a date forecast3.CAL or EST matches, later than the night[1] open, on or before last_day)."""
     try:
         first = text.split("\n", 1)[0] if isinstance(text, str) else ""
         if not first.startswith("as of the close of "):
@@ -573,6 +713,11 @@ def earn_read(gw, text, book):
         import forecast
         rows = json.loads((forecast.OUT / f"fc_{as_of}.json").read_text(encoding="utf-8")).get("forecasts") or {}
         names = {}
+        try:                                            # ML5.4: with a last day, each note's dates up to it too (E);
+            last = _last_of(book)                       # a malformed one costs E only (book_parts logs it), never
+        except Exception:                               # noqa: BLE001 - tonight's read
+            last = None
+        ahead = None if last is None else {}
         cov = [s for s in held if s in rows]
         out = []                                        # ML5.2: held stocks outside it
         for s in (s for s in held if s not in rows):
@@ -595,13 +740,17 @@ def earn_read(gw, text, book):
             for s in cov:
                 if comp.get(s) is None:
                     continue
-                kind = forecast3._earn(events.note(_earn_row(events, ef, s, comp[s], F, conf, now)), night)
+                note = events.note(_earn_row(events, ef, s, comp[s], F, conf, now))
+                kind = forecast3._earn(note, night)
                 if kind:
                     names[s] = kind
+                if ahead is not None:                   # ML5.4 E: the same note
+                    _ahead_add(ahead, s, note, night[1], last)
         for s in out:                                   # ML5.2: the clause forecast._flags gives the name's row
             try:
-                kind = forecast3._earn(forecast._calendar_clause(s, today, now, conf), night)
-            except Exception as e:                      # noqa: BLE001 - as forecast._flags: that name only, logged
+                note = forecast._calendar_clause(s, today, now, conf)
+                kind = forecast3._earn(note, night)
+            except Exception as e:                    # noqa: BLE001 - as forecast._flags: that name only, logged
                 try:                                    # review of 10 Dec: a LOG that raises must not cost the others
                     LOG(f"earnings read: calendar clause off for {s} ({type(e).__name__}: {str(e)[:120]})".replace("\n", " "))
                 except Exception:                       # noqa: BLE001
@@ -609,9 +758,29 @@ def earn_read(gw, text, book):
                 continue
             if kind:
                 names[s] = kind
-        return {"night": [night[0], night[1]], "names": names}
+            if ahead is not None:                       # ML5.4 E: the same clause
+                _ahead_add(ahead, s, note, night[1], last)
+        res = {"night": [night[0], night[1]], "names": names}
+        if ahead is not None:
+            res["ahead"] = ahead
+        return res
     except Exception as e:                              # noqa: BLE001 - the read is lost, never the line
         return {"na": f"{type(e).__name__}: {str(e)[:160]}"}
+
+
+def _ahead_add(ahead, s, note, d1, last):
+    """ML5.4 E: ahead[s] = [day, when, kind] for the earliest date in a held name's row note that forecast3.CAL ("earn",
+    the Alpha Vantage calendar) or EST ("earn_e1", our estimate) matches, with a time of day, later than the d1 open (d1
+    after close, or a day after d1) and on or before `last`. An estimate marked overdue or timed during the session, a
+    calendar date without a time of day and the outside forms that end in forecast.AV_OUTSIDE match neither pattern."""
+    hits = []
+    for kind, rx in (("earn", forecast3.CAL), ("earn_e1", forecast3.EST)):
+        for day, when in rx.findall(note or ""):
+            if ((day == d1 and when == "after close") or day > d1) and day <= last:
+                hits.append((day, kind != "earn", when, kind))
+    if hits:
+        day, _, when, kind = min(hits)
+        ahead[s] = [day, when, kind]
 
 
 def _earn_sentence(earn, held, em, kinds, hist, facts):
@@ -620,8 +789,10 @@ def _earn_sentence(earn, held, em, kinds, hist, facts):
         return None
     order = sorted(kinds, key=lambda s: (-abs(held[s]), s))
     gross = sum(abs(d) for d in held.values())
-    share = _share(100 * sum(abs(held[s]) for s in order) / gross)
-    nm = ", ".join(f"{s} ({EARN_WORDS[kinds[s]]})" for s in order)
+    # ML5.4 (review2 week [2]): every held name in the sum is the whole gross, "100%" (_share keeps "over 99.9%" for the
+    # left-out clause, where a name is always kept)
+    share = "100%" if set(order) == set(held) else _share(100 * sum(abs(held[s]) for s in order) / gross)
+    nm =", ".join(f"{s} ({EARN_WORDS[kinds[s]]})" for s in order)
     one = len(order) == 1
     d0, d1 = (_dshort(x) for x in earn["night"])
     head = (BOOK_EARN_ONE if one else BOOK_EARN_MANY).format(d0=d0, d1=d1, names=nm, share=share)
@@ -676,9 +847,10 @@ def book_parts(book, earn=None):
         return {"line": None, "why": "neither the beta sentence nor the history can be made", "facts": facts}
     es = BOOK_EARN_NA if ena is not None else (_earn_sentence(earn, held, em, kinds, hist, facts) if earn else None)
     nxt = _next(book.get("today"), book.get("close_hhmm"), book.get("next_open"), book.get("look_hhmm"))
-    line = " ".join([BOOK_HEAD] + [x for x in (beta, hist or nohist, es, nxt) if x])
+    bend, ahead = _end_sentences(book, held, value, hist, facts, earn, ena)     # ML5.4 B and E (None without last_day)
+    line = " ".join([BOOK_HEAD] + [x for x in (beta, hist or nohist, es, nxt, bend, ahead) if x])
     return {"line": line, "why": None, "beta": beta, "hist": hist, "nohist": nohist, "earn": es, "next": nxt,
-            "facts": facts}
+            "end": bend, "ahead": ahead, "facts": facts}
 
 
 def book_line(book, earn=None):
@@ -686,12 +858,14 @@ def book_line(book, earn=None):
     return book_parts(book, earn)["line"]
 
 
-def book_of(state, today, close_hhmm=None, next_open=None, look_hhmm=None):
+def book_of(state, today, close_hhmm=None, next_open=None, look_hhmm=None, last_day=None):
     """The book dict from a look's state (PaperWorld.state's dict; a look record's "state"). JSON-serialisable: numbers
     that are not finite (and bools) become None; `positions` that is not a list is passed as None (book_line then fails
     and logs). today, next_open: YYYY-MM-DD (a date is turned into its ISO string); close_hhmm: "16:00" or "13:00".
     look_hhmm: the look's ET time "HH:MM"; BOOK_NEXT prints only when it is given and is 09:30 or later. A position the
-    state marks at_cost (no mark; priced at its average cost) is carried as at_cost True, and then no line is made."""
+    state marks at_cost (no mark; priced at its average cost) is carried as at_cost True, and then no line is made.
+    last_day (ML5.4): the sleeve's last day (a date or YYYY-MM-DD), given by live.book_for only on a day its end is told
+    and before it; carried as "last_day" (ISO string) only when given, so a book without one is ML5.3's dict."""
     if not isinstance(state, dict):
         return None
     iso = lambda d: d.isoformat() if isinstance(d, date) else d
@@ -702,7 +876,300 @@ def book_of(state, today, close_hhmm=None, next_open=None, look_hhmm=None):
                       "quantity": _num(p.get("quantity")), "close": _num(p.get("close")),
                       **({"at_cost": True} if p.get("at_cost") is True else {})} for p in pos if isinstance(p, dict)]
     return {"value": _num(state.get("value")), "positions": positions, "beta_net": _num(state.get("beta_net")),
-            "today": iso(today), "close_hhmm": close_hhmm, "next_open": iso(next_open), "look_hhmm": look_hhmm}
+            "today": iso(today), "close_hhmm": close_hhmm, "next_open": iso(next_open), "look_hhmm": look_hhmm,
+            **({"last_day": iso(last_day)} if last_day is not None else {})}
+
+
+# ---------------------------------------------------------------- ML5.4: the sleeve's last day (T, B, E)
+def _log_once(msg):
+    try:
+        LOG(str(msg).replace("\n", " "))
+    except Exception:                                   # noqa: BLE001 - logging never costs the call
+        pass
+
+
+def _last_of(book):
+    """The book's last_day as YYYY-MM-DD, None when the book has none (no key, or None). Raises on a malformed one."""
+    if not isinstance(book, dict) or book.get("last_day") is None:
+        return None
+    return _day(book["last_day"]).isoformat()
+
+
+def n_after(today, last):
+    """N: the sessions after `today` through `last` on events.calendar()'s list (the session calendar forecast3.next_session
+    reads). None when today is not a session or is not before last. Raises when last is not a session of the list (the
+    words name its close)."""
+    import bisect
+    from ml_research import events
+    cal = events.calendar()[0]
+    t, l = _day(today).isoformat(), _day(last).isoformat()
+    j = bisect.bisect_left(cal, l)
+    if j >= len(cal) or cal[j] != l:
+        raise ValueError(f"last day {l} is not a session of the calendar")
+    i = bisect.bisect_left(cal, t)
+    if i >= len(cal) or cal[i] != t or not t < l:
+        return None
+    return j - i
+
+
+def _syms(args):
+    """The call's symbols as forecast.run reads them (upper case, stripped, first occurrence, at most MAX_SYMBOLS)."""
+    syms = (args or {}).get("symbols") or []
+    if isinstance(syms, str):
+        syms = [syms]
+    return list(dict.fromkeys(str(s).upper().strip() for s in syms if str(s).strip()))[:forecast.MAX_SYMBOLS]
+
+
+def _tok_num(x):
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) else None
+
+
+def toend_earn_day(note, today, last):
+    """T's earnings mark (words.py, under TOEND_Q): the earliest earnings date the row's note prints, in any form it prints
+    with a date (events.note's calendar form "next earnings D (after close|before open; Alpha Vantage calendar)" and
+    estimate form "next earnings est. D (before open|during session|after close|closed day|overdue)";
+    forecast._calendar_clause's outside forms "Alpha Vantage calendar: earnings D after close|before open ..." and "...
+    earnings D, time of day not given ..."), that falls, or may fall, between today's close and the last day's close:
+      a date of today ......... only when the note says after close, or gives no time of day
+      a date between .......... always (a weekend or holiday date included)
+      a date of the last day .. unless the note says after close
+      an overdue or past date, a date after the last day: never.
+    None when there is none."""
+    note = note or ""
+    dates = list(NOTE_CAL.findall(note)) + list(NOTE_EST.findall(note)) \
+        + [(d, w or None) for d, w in NOTE_OUT.findall(note)]          # w None: the note gives no time of day
+    ok = []
+    for d, w in dates:
+        if w == "overdue":
+            continue
+        if d == today:
+            good = w == "after close" or w is None
+        elif today < d < last:
+            good = True
+        elif d == last:
+            good = w != "after close"
+        else:                                           # a past date, or a date after the last day
+            good = False
+        if good:
+            ok.append(d)
+    return min(ok) if ok else None
+
+
+def _fmt_pm(x):
+    """As the table prints its ± figures (forecast.run's h and forecast3._num): rounded to 2 decimals, then :g."""
+    return f"{round(x, 2):g}"
+
+
+def toend_line(text, args, book):
+    """T: TOEND_LINE for the table in `text`, or None (no last day, N outside 2-6, no header row, or no item)."""
+    last = _last_of(book)
+    if last is None:
+        return None
+    n = n_after(book.get("today"), last)
+    if n is None or not TOEND_MIN <= n <= TOEND_MAX:
+        return None
+    lines = text.split("\n")
+    ci = next((i for i, x in enumerate(lines) if x.startswith(HEADER)), None)
+    if ci is None:
+        return None
+    k = lines[ci].split(" ").index("vol20%")            # the vol20 column (the symbol is the header's first token)
+    from ml_research import bondfx
+    today = _day(book.get("today")).isoformat()
+    syms = _syms(args)
+    q10, q50, q90 = TOEND_Q[n]
+    items = []
+    for x in lines[ci + 1:]:
+        if x == "":                                     # the blank line before the record
+            break
+        s = max((s for s in syms if x == s or x.startswith(s + " ")), key=len, default=None)
+        if s is None:
+            continue
+        rest = x[len(s) + 1:]
+        if rest.startswith("not covered") or COST_ONLY_WORDS in rest or BONDFX_WORDS in rest or s in bondfx.GROUPS \
+                or OUTSIDE_FUND_WORDS in rest or LEVERAGED_WORDS in rest:
+            continue                                    # words.py: no item for these rows (see OUTSIDE_FUND_WORDS)
+        toks = rest.split(" ")
+        v = _tok_num(toks[k - 1]) if len(toks) >= k else None
+        if v is None or not v > 0:
+            continue
+        sc = v / 100 / math.sqrt(252) * math.sqrt(n) * 100
+        f = dict(sym=s, q50=_fmt_pm(q50 * sc), q10=_fmt_pm(q10 * sc), q90=_fmt_pm(q90 * sc))
+        day = toend_earn_day(rest, today, last)
+        items.append(TOEND_ITEM_EARN.format(day=day, **f) if day else TOEND_ITEM.format(**f))
+    if not items:
+        return None
+    line = TOEND_LINE.format(last=_dshort(last), n=n, items="; ".join(items))
+    if "\n" in line:
+        raise ValueError("the to_end line has a newline")
+    return line
+
+
+def _toend_safe(text, args, book):
+    """toend_line, or None with one LOG line when it fails (the line is lost, never the table)."""
+    try:
+        return toend_line(text, args, book)
+    except Exception as e:                              # noqa: BLE001
+        _log_once(f"to_end line failed ({type(e).__name__}: {str(e)[:200]})")
+        return None
+
+
+def _book_run_daily(kept, full, value):
+    """The book's daily close-to-close moves (% of value) over its contiguous run ending at full[-1], oldest first
+    (_book_run with the session's close in place of its open; bt_book/book_to_end.py's _book_run_daily)."""
+    xs = []
+    for i in range(len(full) - 1, 0, -1):
+        tot = 0.0
+        for _, d, b, _ in kept:
+            prev, cur = b.get(full[i - 1]), b.get(full[i])
+            if not (prev and cur and prev[1] and cur[0] and cur[1]):
+                return xs[::-1]
+            tot += d * (cur[1] / prev[1] - 1)
+        xs.append(100 * tot / value)
+    return xs[::-1]
+
+
+def _to_end(positions, value, bars, sessions, last_close, n_ahead):
+    """B's facts: week8/ml54/bt_book/book_to_end.py's book_to_end (the backtested reference), lifted; its _held, _run_back
+    and _ewma_sigma are this module's own. move(j, N) = 100 / value * sum_i d_i * (C_i[j+N] / C_i[j] - 1) for every start
+    j of the book's unbroken run with j + N <= last_close; lowest and highest plain windows (first on a tie); the 5th and
+    95th percentile of the windows scaled by sigma at last_close over sigma at j (None below EW_MIN_SCALED)."""
+    if not (_finite(value) and value > 0):
+        raise ValueError(f"value {value!r} is not a finite number above 0")
+    if not (isinstance(n_ahead, int) and not isinstance(n_ahead, bool) and n_ahead >= 1):
+        raise ValueError(f"N {n_ahead!r} is not a whole number of sessions >= 1")
+    last_close = str(last_close)
+    held = _held(positions)
+    full = sorted(s for s in set(sessions) if s <= last_close)
+    if not full or full[-1] != last_close:
+        raise ValueError(f"last close {last_close} is not a session")
+    cal = full[-(SESSIONS + 1):]
+    gross = sum(abs(d) for d in held.values())
+    kept, left = [], []
+    for s, d in sorted(held.items()):
+        b = bars.get(s) or {}
+        run = _run_back(b, cal) if len(cal) >= 2 else 0
+        (kept if run >= MIN_SESSIONS else left).append((s, d, b, run))
+    share = 100 * sum(abs(d) for _, d, *_ in left) / gross if gross else 0.0
+    facts = {"N": n_ahead, "last_close": last_close, "value": value, "gross": gross,
+             "kept": [s for s, *_ in kept], "left": [s for s, *_ in left], "left_share": share}
+    if not held:
+        facts["why"] = "no position held"
+        return facts
+    if not kept:
+        facts["why"] = "no name kept"
+        return facts
+    n = min(run for *_, run in kept)
+    if n < n_ahead:
+        facts["why"] = f"run {n} shorter than N {n_ahead}"
+        return facts
+    i0 = len(cal) - 1 - n
+    starts = list(range(i0, len(cal) - n_ahead))
+    w = np.zeros(len(starts))
+    for k, s in enumerate(starts):
+        for _, d, b, _ in kept:
+            w[k] += d * (b[cal[s + n_ahead]][1] / b[cal[s]][1] - 1)
+    w = 100 * w / value
+    if not np.all(np.isfinite(w)):
+        raise ValueError("a window of the history is not finite")
+    xrun = _book_run_daily(kept, full, value)
+    sig = _ewma_sigma(np.asarray(xrun, float))
+    off = len(xrun) - len(cal) + 1
+    ss = np.array([sig[s + off] for s in starts])
+    st = float(sig[len(xrun)])
+    ok = np.isfinite(ss) & (ss > 0)
+    jlo, jhi = int(np.argmin(w)), int(np.argmax(w))
+    facts.update(n=n, n_windows=len(starts), run=len(xrun), first_start=cal[starts[0]], last_start=cal[starts[-1]],
+                 lo=float(w[jlo]), lo_start=cal[starts[jlo]], lo_end=cal[starts[jlo] + n_ahead],
+                 hi=float(w[jhi]), hi_start=cal[starts[jhi]], hi_end=cal[starts[jhi] + n_ahead],
+                 q5_plain=float(np.percentile(w, Q_PCT)), q95_plain=float(np.percentile(w, Q_HI)),
+                 sigma_now=st if math.isfinite(st) else None, n_scaled=int(ok.sum()), q5=None, q95=None)
+    if ok.sum() >= EW_MIN_SCALED and math.isfinite(st):
+        scaled = w[ok] * st / ss[ok]
+        facts["q5"] = float(np.percentile(scaled, Q_PCT))
+        facts["q95"] = float(np.percentile(scaled, Q_HI))
+    else:
+        facts["why_noq"] = f"{int(ok.sum())} windows with a sigma (need {EW_MIN_SCALED}); sigma now {st}"
+    for k in ("lo", "hi", "q5", "q95", "q5_plain", "q95_plain"):
+        facts[k + "_usd"] = None if facts[k] is None else facts[k] * value / 100
+    return facts
+
+
+def book_end_parts(book, n, last, hist_facts):
+    """(B's sentence or None, _to_end's facts). On the night sentence's bars (trader._daily) and window end (the last
+    session before today); its kept and left-out names must be the night sentence's (raises otherwise)."""
+    import trader
+    today_k = _day(book.get("today")).strftime("%Y%m%d")
+    spy = trader._daily("SPY")
+    sessions = [x for x in spy if x < today_k]
+    if not sessions:
+        raise ValueError("no SPY session before today")
+    last_close = max(sessions)
+    if last_close != hist_facts.get("end"):
+        raise ValueError(f"the window ends {last_close}, the night sentence's {hist_facts.get('end')}")
+    held = _held(book.get("positions"))
+    bars = {s: trader._daily(s) for s in held}
+    f = _to_end(book.get("positions"), book.get("value"), bars, sessions, last_close, n)
+    if f.get("why"):
+        return None, f
+    if sorted(f["left"]) != sorted(hist_facts.get("left") or []) or sorted(f["kept"]) != sorted(hist_facts.get("kept") or []):
+        raise ValueError("the names kept differ from the night sentence's")
+    if not all(math.isfinite(x) for x in [f["lo"], f["hi"]] + ([f["q5"], f["q95"]] if f["q5"] is not None else [])):
+        raise ValueError("a figure of the windows is not finite")
+    fields = dict(last=_dshort(last), n=n, w=f["n_windows"], end=_dmy(f["last_close"]), lo=_pct(f["lo"]),
+                  lo_date=_dmy(f["lo_start"]), hi=_pct(f["hi"]), hi_date=_dmy(f["hi_start"]),
+                  left=hist_facts.get("left_clause", ""))
+    if f["q5"] is None:
+        return BOOK_END_NOQ.format(**fields), f
+    return BOOK_END.format(q=_pct(f["q5"]), q95=_pct(f["q95"]), **fields), f
+
+
+def ahead_sentence(earn, ena, held, last):
+    """E: BOOK_AHEAD from earn_read's "ahead", BOOK_AHEAD_NA when the read failed as tonight's does (ena, or earn's "na"),
+    None when no read was made (earn None) or no held name qualifies."""
+    if earn is None:
+        return None
+    if ena is not None or not isinstance(earn, dict) or "na" in earn or not isinstance(earn.get("ahead"), dict):
+        return BOOK_AHEAD_NA
+    gross = sum(abs(d) for d in held.values())
+    its = sorted((v[0], s, v[1], v[2]) for s, v in earn["ahead"].items() if s in held)
+    if not its:
+        return None
+    items = "; ".join(BOOK_AHEAD_ITEM.format(sym=s, day=_dshort(day), when=when, src=EARN_WORDS[kind],     # "100%" when
+                                             share="100%" if set(held) == {s} else _share(100 * abs(held[s]) / gross))  # it is
+                      for day, s, when, kind in its)                                     # every held name (review2 week [2])
+    return BOOK_AHEAD.format(d1=_dshort(earn["night"][1]), last=_dshort(last), items=items)
+
+
+def _end_sentences(book, held, value, hist, facts, earn, ena):
+    """(B, E) for book_parts: (None, None) without a last day. A failure costs that sentence only (one LOG line)."""
+    try:
+        last = _last_of(book)
+        if last is None:
+            return None, None
+        n = n_after(book.get("today"), last)
+    except Exception as e:                              # noqa: BLE001
+        _log_once(f"last-day sentences failed ({type(e).__name__}: {str(e)[:200]})")
+        return None, None
+    if n is None:
+        return None, None
+    bend = ahead = None
+    if TOEND_MIN <= n <= TOEND_MAX and hist is not None:
+        try:
+            bend = book_end_parts(book, n, last, facts)[0]
+        except Exception as e:                          # noqa: BLE001
+            _log_once(f"book to the last day failed ({type(e).__name__}: {str(e)[:200]})")
+            bend = None
+    if n >= AHEAD_MIN:
+        try:
+            ahead = ahead_sentence(earn, ena, held, last)
+        except Exception as e:                          # noqa: BLE001
+            _log_once(f"earnings dates to the last day failed ({type(e).__name__}: {str(e)[:200]})")
+            ahead = None
+    return bend, ahead
 
 
 # ---------------------------------------------------------------- placement and the once-a-look set
@@ -759,13 +1226,20 @@ def _with_record(out):
 
 # ---------------------------------------------------------------- the tool
 def run(gw, args, sleeve_value=None, look=None, book=None):
-    """The forecast tool, ML5.2: forecast4.run, plus the book line when `book` is given (see the module docstring)."""
+    """The forecast tool, ML5.2: forecast4.run, plus the book line when `book` is given (see the module docstring).
+    ML5.4: the record (track_record true) is this module's TRACK_RECORD whether or not a book is given."""
     out = forecast4.run(gw, args, sleeve_value=sleeve_value, look=look)
-    if book is None:
-        return out
+    if book is None:                                    # ML5.4: ML5's own record, book or no book (a sleeve's last day);
+        return _with_record(out)                        # nothing else in the no-book output changes
     try:
         text = _with_record(out)
-        if not has_table(text) or _served(look):
+        if not has_table(text):
+            return text
+        tl = _toend_safe(text, args, book)              # ML5.4 T: every table of the call, before the book line
+        if tl is not None:
+            text = insert_line(text, tl) or text
+            out = insert_line(out, tl) or out           # a lost book line below still leaves the to_end line
+        if _served(look):
             return text
         earn = None                                     # BRIEF6 item 3: read only when a line is about to be made
         try:
@@ -793,4 +1267,7 @@ def run(gw, args, sleeve_value=None, look=None, book=None):
             LOG(f"book line failed ({type(e).__name__}: {str(e)[:200]})".replace("\n", " "))
         except Exception:                               # noqa: BLE001
             pass
-        return out
+        try:                                            # ML5.4: ML5's own record here too (out may hold the to_end line)
+            return _with_record(out)
+        except Exception:                               # noqa: BLE001
+            return out

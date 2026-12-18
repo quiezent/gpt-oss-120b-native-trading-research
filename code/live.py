@@ -261,6 +261,66 @@ def read_account(link, gw):
         return None
 
 
+HELD_TRIES = {}            # {(day, symbol): tries used}: a name IBKR has no bars for is asked for twice a day, not at every look
+
+
+class _Quick:
+    """bars() on `gw` with a timeout of its own, for a read before a look's states."""
+    def __init__(self, gw, timeout):
+        self.gw, self.timeout = gw, timeout
+
+    def bars(self, *a, **k):
+        return self.gw.bars(*a, **(k | {"timeout": self.timeout}))
+
+
+def held_bars(gw, data, budget, timeout=20.0, before=False):
+    """Daily bars for every name a sleeve holds outside the universe whose file in data/bars does not reach the last session.
+    The 07:30 refresh reads them each morning, so a name first bought during the day had none until the next morning, and its
+    beta counted as 1.0 in the state's beta-weighted figure (12 Dec 2026: 279 of December's 2,453 looks; on 8 Dec cand3c-ml,
+    long an inverse fund, was told -1.68x where its bars give -2.66x). The risk line's "volatility unknown" and ML5's book line
+    (its net, its dollar move, its nights, the name "left out") read the same file. After each look's fill sync, and (before=True) briefly
+    before the next look's states for what filled in between. No name is begun after `budget` seconds, and a name takes at
+    most two requests of `timeout`. A history read that times out raises and leaves the session up (tws _request: only the
+    order and position reads drop it), and its late answer is thrown away by its number. Before a look nothing more: the first
+    failure ends it, and a session that is down is left to the look's own relink. A name has two tries a day: an answer (bars,
+    or an error) uses one, no answer in time half of one, and a lost link none, which ends the pass. Logs; never raises."""
+    try:
+        known, dates = getattr(data, "k", None), getattr(data, "dates", None)
+        if known is None or not dates:
+            return
+        if before and not getattr(gw._gw if isinstance(gw, Relinked) else gw, "connected", True):
+            return
+        day, need = datetime.now(ET).date().isoformat(), []
+        for s in sorted(set().union(*(paper.book(n)["positions"] for n in paper.sleeves())) - set(known)):
+            try:
+                have = (barsmod.load(s) or {}).get("bars") or []
+            except (OSError, ValueError):
+                have = []
+            if not (have and str(have[-1].get("date", ""))[:8] >= dates[-1]) and HELD_TRIES.get((day, s), 0) < 2:
+                need.append(s)
+        if not need:
+            return
+        t0, got, bad = time.time(), [], {}
+        for s in need:
+            if time.time() - t0 > budget:
+                break
+            used, lost = 1, False
+            try:
+                barsmod.refresh(_Quick(gw, timeout), s)
+                got.append(s)
+            except Exception as e:                  # noqa: BLE001 - one name never costs the rest
+                bad[s] = f"{type(e).__name__}: {str(e)[:80]}"
+                lost = getattr(e, "code", None) in checks.CONN_CODES
+                used = 0 if lost else 0.5 if "no reply" in str(e).lower() else 1
+            HELD_TRIES[(day, s)] = HELD_TRIES.get((day, s), 0) + used
+            if lost or (before and s in bad):
+                break
+        log(f"daily bars of names held outside the universe: {len(got)} read ({', '.join(got)}), {len(bad)} failed {bad or ''}, "
+            f"{len(need) - len(got) - len(bad)} left, {time.time() - t0:.1f}s")
+    except Exception:                               # noqa: BLE001
+        log("daily bars of held names not read: " + traceback.format_exc()[-200:])
+
+
 def look_marks(data, d, live, names):
     """The look's marks as trader.PaperWorld.state builds a sleeve's (30 Nov 2026: one rule for the account line's two
     figures, so "whose values total" is the sum of the values the sleeves are told and the clause's "the price this look
@@ -637,6 +697,27 @@ def warm_poll():
             pass
 
 
+WIDEN_UNTIL = "19:45"          # ET: the 40 names' update asks for nothing after this, however slow the Gateway was
+
+
+def widen_update(popen=subprocess.Popen):
+    """After the 16:15 record: widen_fetch.py --update in the background, the day's bars of the 40 outside names the Researcher
+    refits with (data/widen40; 12 Dec). At the record, because 30-minute bars are kept as traded and IBKR revises them
+    overnight. No live model reads the folder and nothing waits for it: its own process and client id, after the record's own
+    requests, none after WIDEN_UNTIL (the 20:05 sync and the 23:50 pass ask for no history), and what goes wrong in it is in
+    its own logs there (fetch.log; update.out.log for what it could not log). Never raises. Off while the folder is not there."""
+    try:
+        folder = ROOT / "data" / "widen40"
+        if not (folder / "bars30").is_dir():
+            return
+        with open(folder / "update.out.log", "a", encoding="utf-8") as out:      # the child has its own handle
+            p = popen([sys.executable, str(ROOT / "widen_fetch.py"), "--update", "--until", WIDEN_UNTIL], cwd=ROOT, stdout=out,
+                      stderr=subprocess.STDOUT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        log(f"the 40 outside names' bars: update started (pid {p.pid}); data/widen40/fetch.log")
+    except Exception as e:                              # noqa: BLE001
+        log(f"the 40 outside names' bars: update not started: {type(e).__name__}: {str(e)[:200]}")
+
+
 def ml2_guard():
     """Logged, never blocking: an upgrade must not reach ML2 (ml_tools.changed_files)."""
     try:
@@ -930,9 +1011,10 @@ def is_last_look(now, cadence, d):
 
 def last_look_text(d, next_look=True):
     """The last look's sentences (trader.LAST_LOOK_FIRST and LAST_LOOK_REST), every figure from the calendar. next_look
-    False (the sleeve's last day) leaves off trader.LAST_LOOK_NEXT, "your next look is at 09:00 ET that day"."""
+    False (the sleeve's last day) leaves off trader.LAST_LOOK_NEXT, "your next look is at 09:00 ET that day", and opens
+    with trader.LAST_LOOK_FINAL in place of LAST_LOOK_FIRST's sentence (the Researcher, 10 Dec)."""
     nxt, minutes, kind = closed_span(d)
-    return (trader.LAST_LOOK_FIRST[kind] + " "
+    return ((trader.LAST_LOOK_FIRST[kind] if next_look else trader.LAST_LOOK_FINAL) + " "
             + trader.LAST_LOOK_REST.format(close=close_time(d).strftime("%H:%M"), next=f"{nxt:%a} {nxt.day} {nxt:%b}",
                                          span=span_text(minutes), next_look=trader.LAST_LOOK_NEXT if next_look else ""))
 
@@ -945,6 +1027,37 @@ def last_day_of(meta):
         return date.fromisoformat(v) if isinstance(v, str) else None
     except ValueError:
         return None
+
+
+# The exit facts of 16 Dec 2026 (trader.render_account's exit_facts, trader.result_line), on every sleeve (Clayton, Sat 12
+# Dec: "Yes, build these five for Wednesday"). Rollback: TRADER_EXIT_FACTS=0 in the loop's environment.
+EXIT_FACTS = os.environ.get("TRADER_EXIT_FACTS", "1") != "0"
+END_NOTICE_SESSIONS = 6    # Clayton, 30 Nov 2026: the sleeves are told "Thu 17 to Thu 24 Dec", the six sessions through last_day
+
+
+def end_told(meta, d):
+    """Whether the sleeve's system text carries trader.end_text on day d: d is on or before its last_day and fewer than
+    END_NOTICE_SESSIONS sessions come after d through last_day (17 to 24 Dec 2026 for a last_day of 24 Dec). False
+    without a last_day."""
+    ld = last_day_of(meta)
+    if ld is None or d > ld:
+        return False
+    n, x = 0, d
+    while x < ld:
+        x += timedelta(days=1)
+        n += trading_day(x)
+    return n < END_NOTICE_SESSIONS
+
+
+def told_before(last_day):
+    """The sessions before `last_day` on which its sleeve is told of it (end_told), in order: 17, 18, 21, 22 and 23 Dec 2026 for
+    24 Dec. The window trader.end_text names."""
+    out, x = [], last_day
+    while len(out) < END_NOTICE_SESSIONS - 1:
+        x -= timedelta(days=1)
+        if trading_day(x):
+            out.append(x)
+    return out[::-1]
 
 
 def has_next_look(meta, d):
@@ -964,9 +1077,12 @@ def book_module(meta):
 def book_for(name, meta, st, d, close, at):
     """ML5 (Clayton, 30 Nov 2026: every ML sleeve): the book the forecast tool's book line is drawn from, for the look that
     started at `at` (its slot, ET) on day d with d's close `close` (a time). Built from the look's own state, after it is
-    made. None on and after the sleeve's last_day (Clayton, 30 Nov: its book is closed after that day's last look, so the
-    line's "at the next open" would be false), and when book_of raises: a failure costs the line, never the look, and is
-    logged. The module's own lost-line notes (forecast5.LOG) go to live.log too."""
+    made. None on and after the sleeve's last_day (the sleeve's result is taken at that day's close, and the line describes the
+    night after it: the Researcher, 12 Dec), and when book_of raises: a failure costs the line, never the look, and is
+    logged. The module's own lost-line notes (forecast5.LOG) go to live.log too.
+    ML5.4 (from Thu 17 Dec 2026): on a day the sleeve's end is told (end_told) and before its last_day, the book also
+    carries "last_day" (YYYY-MM-DD), from which the tool prints the to_end line and the book line's last-day sentences;
+    otherwise the key is absent (book_of is then called exactly as before)."""
     mod = book_module(meta)
     if mod is None:
         return None
@@ -974,8 +1090,11 @@ def book_for(name, meta, st, d, close, at):
     if not has_next_look(meta, d):
         return None
     try:                                    # a look run by hand on a day with no session has no "today's close": no
-        return mod.book_of(st, d, close_hhmm=f"{close:%H:%M}", next_open=next_session(d),   # look time, so the module
-                           look_hhmm=f"{at:%H:%M}" if trading_day(d) else None)            # leaves that sentence off
+        ld = last_day_of(meta)              # look time, so the module leaves that sentence off
+        told = ld is not None and d < ld and end_told(meta, d)
+        return mod.book_of(st, d, close_hhmm=f"{close:%H:%M}", next_open=next_session(d),
+                           look_hhmm=f"{at:%H:%M}" if trading_day(d) else None,
+                           **({"last_day": ld.isoformat()} if told else {}))
     except Exception:                       # noqa: BLE001
         log(f"{name}: book line off for this look: " + traceback.format_exc()[-200:])
         return None
@@ -989,11 +1108,16 @@ def weekend_text(d):
 
 def sleeve_header(header, meta, now, d, session):
     """The look's date line for one sleeve (Week 8): outside_hours's pre-open sentence, and the last look's line after
-    "prices are delayed about 15 minutes." Other sleeves get `header` unchanged."""
+    "prices are delayed about 15 minutes." December's end: on the sleeve's last_day, trader.LAST_DAY_LINE after the
+    day sentence ("Date: ... ET.") at every look, pre-open included. Other sleeves get `header` unchanged."""
     h = header                              # never raises: an anchor that is not there leaves the line as it is
+    ld = last_day_of(meta)
+    if ld is not None and d == ld and h.startswith("Date: ") and " ET. " in h:
+        h = h.replace(" ET. ", " ET. " + trader.LAST_DAY_LINE + " ", 1)
     if not session and outside_hours_of(meta) and h.count(trader.PREOPEN) == 1:
         h = h.replace(trader.PREOPEN, trader.PREOPEN_OH)
-    if session and last_look_line_of(meta) and is_last_look(now, cadence_of(meta), d) and h.count(trader.DELAYED) == 1:
+    if (session and (last_look_line_of(meta) or (ld is not None and d == ld))        # last_day: every sleeve (the Researcher,
+            and is_last_look(now, cadence_of(meta), d) and h.count(trader.DELAYED) == 1):    # 12 Dec), the switch off or on
         h = h.replace(trader.DELAYED, trader.DELAYED + " " + last_look_text(d, has_next_look(meta, d)))
     return h
 
@@ -1017,6 +1141,9 @@ def switch_bad(meta):
             out.append(f"{key} {meta[key]!r} is not used: only true, on a text-B sleeve")
     if "last_day" in meta and last_day_of(meta) is None:
         out.append(f"last_day {meta['last_day']!r} is not used: a date as YYYY-MM-DD")
+    elif last_day_of(meta) is not None and not trading_day(last_day_of(meta)):
+        out.append(f"last_day {meta['last_day']!r} is not a trading day: the end-date text names it, but no look "
+                   f"that day says it is the last")
     if "system_block" in meta and system_block_of(meta) is None:
         out.append(f"system_block {meta['system_block']!r} is not used: a key of trader.SYSTEM_BLOCKS "
                    f"({sorted(trader.SYSTEM_BLOCKS) or 'none yet'}), on a text-B sleeve")
@@ -1410,6 +1537,7 @@ def record_look(now, name, meta, text, st, call, trace, notes, table_rows, dry_r
            "context": look_context if look_context is not None else context_of(meta), "served_base": served_base,
            "trained_base": trained_base_of(meta),   # 30 Nov: with "context" and "served_base", a fallback is countable
            "cadence": cadence_of(meta), "next_look": next_look_of(meta), "range_line": range_line_of(meta),
+           "exit_facts": EXIT_FACTS and "result" in st,   # 16 Dec: whether the state was built with them
            "outside_hours": outside_hours_of(meta), "premarket": premarket_of(meta), "last_look_line": last_look_line_of(meta),
            "weekend_step": weekend_step_of(meta), "system_block": meta.get("system_block"),
            "system_sha": words_of(words)[0], "tools_sha": words_of(words)[1], "place_failed": place_failed}
@@ -1525,6 +1653,10 @@ def _look(dry_run=False, only=None):
     if held:                                # Clayton, 24 Oct: a sleeve without an approved model stays in cash, no look
         log(f"no look for {', '.join(held)}: model '{HOLD_MODEL}' (no approved model yet); in cash")
         sleeves = {k: v for k, v in sleeves.items() if k not in held}
+    ended = sorted(k for k, v in sleeves.items() if last_day_of(v) is not None and today > last_day_of(v))
+    if ended:                               # December's end: the sleeve ends with its last_day (its book stays as it left it)
+        log(f"no look for {', '.join(ended)}: past its last_day")
+        sleeves = {k: v for k, v in sleeves.items() if k not in ended}
     ml2_guard()
     for k, v in sleeves.items():            # a malformed sleeve term is ignored by trader.shock_cap_of: say so at every look
         if "shock_cap" in v and trader.shock_cap_of(v) is None:
@@ -1592,6 +1724,7 @@ def _look(dry_run=False, only=None):
         reconcile(gw)
         if not dry_run:                     # close_only orders the position no longer covers (Clayton, 17 Nov): cancelled
             co_all(gw, sleeves, rows=co_rows)   # now, newest first, so this look's state shows it and the note says why
+            held_bars(gw, data, budget=6, timeout=5, before=True)      # names bought since the last look's end
             relink(gw, "look", force=True)              # a cancel's open-orders lookup that timed out drops the session (relink)
         specs = tools.available(gw)
         at_slot = datetime.combine(today, slot, tzinfo=ET) if slot is not None else now   # the scheduled look (review)
@@ -1676,6 +1809,7 @@ def _look(dry_run=False, only=None):
             world.RANGE_LINE = range_line_of(meta)          # Week 7: the range line, sleeves.json "range_line"
             world.OUTSIDE_HOURS = outside_hours_of(meta)    # Week 8: the order field (act refuses it without the switch)
             world.LIMIT15 = limit_text                      # 8 Dec: the 15-order line, text B (trader.account_text)
+            world.EXIT_FACTS = EXIT_FACTS                   # 16 Dec: gains in $ and % of cost, a TRAIL's stop, the result line
             hdr = sleeve_header(header, meta, at_slot, today, session)
             if pm_rows is not None and premarket_of(meta):
                 missing = [s for s in paper.book(name)["positions"] if s not in pm_rows]
@@ -1704,6 +1838,12 @@ def _look(dry_run=False, only=None):
                 st["book"] = book_for(name, meta, st, today, close, at_slot)   # record's "state" keeps it
             # no today: the models aren't told of the Monday close; NAV counts cash and holdings (Clayton, 26 Oct)
             goal = trader.goal_line(meta["start_cash"], st["value"], sessions_left(today))
+            if EXIT_FACTS:                  # 16 Dec: the result so far, in the goal line; a failure costs the sentence only
+                try:
+                    res = trader.result_line(meta["start_cash"], st, log=lambda m: log(f"{name}: {m}"))
+                    goal += f" {res}" if res else ""
+                except Exception as e:      # noqa: BLE001
+                    log(f"{name}: result line left out: {type(e).__name__}: {e}"[:300])
             if pm_rows is not None and premarket_of(meta):
                 st["premarket_index"] = irec
                 if iline:                   # right after the date line (live_user puts the goal block there)
@@ -1711,11 +1851,13 @@ def _look(dry_run=False, only=None):
             goal += f"\n{rate_line}" if rate_line else ""
             if meta.get("regime_line") and regime_text:     # directly after the Rates line
                 goal += f"\n{regime_text}"
-            wk = (weekend_text(today) if session and weekend_step_of(meta) and is_last_look(at_slot, cadence_of(meta), today)
+            wk = (weekend_text(today) if session and weekend_step_of(meta) and has_next_look(meta, today)   # off on last_day
+                  and is_last_look(at_slot, cadence_of(meta), today)
                   else None)
             st["place_failed_lines"] = pf_take(name, commit=False)   # Week 8: after its own notes; record_look clears them
+            final = session and not has_next_look(meta, today) and is_last_look(at_slot, cadence_of(meta), today)
             text = trader.live_user(text, goal, load_memo(name), steps=trader.live_steps(ml, probs=trader.text_of(meta) == "A",
-                                                                                          weekend=wk),
+                                                                                          weekend=wk, final=final),
                                     after_notes=st["place_failed_lines"])
             rows, _ = data.table_rows(d, extra=world.symbols_in_play())
             system = trader.live_system(meta["start_cash"], today, ml=ml, ml_tool=meta.get("ml_tool"),
@@ -1723,7 +1865,12 @@ def _look(dry_run=False, only=None):
                                         own_limit=trader.own_limit_of(meta), cadence=cadence_of(meta),
                                         close=close_time(today) if trader.text_of(meta) == "B" else None,
                                         next_look=next_look_of(meta), outside_hours=outside_hours_of(meta),
-                                        block=system_block_of(meta))
+                                        block=system_block_of(meta),
+                                        end=(trader.end_text(last_day_of(meta), close_time(last_day_of(meta)),
+                                                             told_before(last_day_of(meta)), cadence_of(meta))
+                                             if end_told(meta, today) else None))
+            if end_told(meta, today):           # for the reads (the record's state; rendered nowhere a model reads)
+                st["end_told"] = True
             world.gw = gw                   # orders() snapshot for the state only; act() and the rest on client 10 itself
             return world, text, st, system, rows, sp
 
@@ -1802,6 +1949,7 @@ def _look(dry_run=False, only=None):
                                                                       submit_tool=submit_tool, checker=checker,
                                                                       max_calls=trader.max_calls_of(meta),
                                                                       forced_mode=forced_mode_of(meta), final_line=final_line_of(meta),
+                                                                      submit_room=agent.room_for(st),
                                                                       context=look_ctx, book=st.get("book"))
                 if call and not dry_run:
                     with ledger:
@@ -1874,7 +2022,8 @@ def _look(dry_run=False, only=None):
                     place_failed_note(name, pf, dry_run)
                 except Exception:           # noqa: BLE001
                     log(f"{name}: place_failed failed: " + traceback.format_exc()[-300:])
-        finish(now, name, meta, text, st, call, trace, notes, rows, dry_run, secs=secs, **({"place_failed": pf} if pf else {}))
+        finish(now, name, meta, text, st, call, trace, notes, rows, dry_run, secs=secs, words=(system, None),   # system_sha, as
+               **({"place_failed": pf} if pf else {}))     # the gpt-oss looks have it (the Researcher, 12 Dec); no tools_sha here
     if not dry_run:
         try:                                # record this look's fills now, not at the next look
             with gateway() as gw:
@@ -1884,6 +2033,7 @@ def _look(dry_run=False, only=None):
                 reconcile(gw)
                 co_all(gw, sleeves, rows=co_rows)   # and after the look's own fills (close_only, 17 Nov)
                 account_margin(gw)
+                held_bars(gw, data, budget=60)      # what this look bought, for the next look's beta (12 Dec)
         except Exception:
             log("post-look fill sync failed: " + traceback.format_exc()[-300:])
 
@@ -1920,6 +2070,7 @@ def record():
         paper.append(LIVE / "daily.jsonl", r)
         log(f"{r['sleeve']}: nav {r['nav']}, realized {r['realized']:.2f}, commissions {r['commissions']:.2f}, "
             f"positions {r['positions']}")
+    widen_update()                                    # the Researcher's 40 outside names; read by no live model
     macro_rebuild()                                   # the forecast macro line and every sleeve's tape read it
 
 

@@ -6,8 +6,16 @@ import tempfile
 from datetime import date, time as dtime
 from pathlib import Path
 
-import live
-import trader
+import tws
+
+
+def _no_broker(*a, **k):
+    raise RuntimeError("week7_test: no broker")
+
+
+tws.Gateway = _no_broker                    # drive()'s fake clock reached late_tick's morning pass, which opened client 10 on
+import live  # noqa: E402                   # the real Gateway at each run of this test (10 to 12 Dec; the review of 12 Dec)
+import trader  # noqa: E402
 
 FAILS = []
 
@@ -134,7 +142,7 @@ def drive(at, sleeves, look_minutes=None, ticks=4, sleeves_fn=None):
     stop.unlink(missing_ok=True)
     saved = {k: getattr(live, k) for k in ("datetime", "load_done", "mark_done", "_look", "STOP", "LOOP", "HOLD", "code_line",
                                             "marker_files", "begin_marker", "end_marker", "macro_intraday", "compute_retry",
-                                            "close_only_guard", "warm_poll", "own_marker", "refresh", "record", "log")}
+                                            "close_only_guard", "warm_poll", "late_tick", "own_marker", "refresh", "record", "log")}
     saved_sleeves, saved_sleep = live.paper.sleeves, live.time.sleep
     runs.clear()
     n = [0]
@@ -153,7 +161,7 @@ def drive(at, sleeves, look_minutes=None, ticks=4, sleeves_fn=None):
         live._look = fake_look
         live.STOP, live.LOOP, live.HOLD = stop, tmp / "LOOP.json", tmp / "HOLD"
         live.code_line, live.marker_files = (lambda: "test"), (lambda: [])
-        live.begin_marker = live.end_marker = live.macro_intraday = live.compute_retry = live.close_only_guard = live.warm_poll = (lambda *a: None)
+        live.begin_marker = live.end_marker = live.macro_intraday = live.compute_retry = live.close_only_guard = live.warm_poll = live.late_tick = (lambda *a: None)
         live.own_marker = lambda: tmp / "none"
         live.refresh = live.record = lambda *a: None
         live.log = lambda m: logged.append(m)  # never live.log (runs/live/live.log is a tracked ledger)

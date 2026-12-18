@@ -379,7 +379,10 @@ def _run(gw, args, sleeve_value=None, look=None):
                    + "; ".join(events + ([f"{', '.join(mac)} before the open (every name)"] if mac else [])))
     lines[ci:ci] = add
     mi = next((i for i, x in enumerate(lines) if x.startswith("market:")), None)
-    now_line = f3._market_now(gw, lines[mi], fc, sim, _now()) if mi is not None else None
+    now = _now()
+    half = not sim and forecast.half_scope(as_of, now)  # ML5.4 H1 (forecast.run logged a mismatch already)
+    now_line = None if mi is None else f3._market_now(gw, lines[mi], fc, sim, now, half=True) if half else \
+        f3._market_now(gw, lines[mi], fc, sim, now)     # a full day: the call as before
     if now_line:
         lines.insert(mi + 1, now_line)
     return "\n".join(lines)

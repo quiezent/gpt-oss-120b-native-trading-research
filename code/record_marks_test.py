@@ -62,6 +62,8 @@ paper.sync_fills = lambda gw: None
 live.reconcile = lambda gw: None
 live.book_dividends = lambda gw=None: None
 live.macro_rebuild = lambda: None
+live.widen_update = lambda: WIDEN.append(1)
+WIDEN = []
 live.log = lambda *a, **k: None
 live.record()
 

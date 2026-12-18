@@ -490,6 +490,49 @@ def _value(o, ctx, q=None, tried=False, now=None):
     return out
 
 
+# A LMT already past the market (16 Dec 2026; Clayton, Sat 12 Dec: "Yes, build these five for Wednesday"): on 3, 4 and 7
+# Dec two sleeves wrote 13 limits past the market as protection for shorts. Eight had a check, which valued each "at its
+# limit" and said nothing of the price; 1 filled at once, 5 at the 09:30 open, IBKR cancelled 2 (202) and the desk rejected
+# 5. The Trading Model Researcher's final words (Sat 12 Dec) and rule: a LMT only, strictly past the check's last trade, as
+# both are printed; nothing at a midpoint, a close or the look's price, since the sentence names a trade.
+# Its endings (the Researcher, 12 Dec, after the review found the first one false in two cases):
+# - before 09:30 a limit not marked outside_hours waits for the open (8 of December's 8 filled at 09:30, none before);
+# - a limit IBKR cancels as too far through gets the cap its messages state. In the session that cap is 2.94% past IBKR's own
+#   price in all 14 messages on disk for stocks from $54 to $371 (22 Oct to 7 Dec), but 4.90% at $33 and 9.80% at $13; before
+#   the open 5.88%, in all 3 messages of 2 Nov (the Gateway Owner, TWS-Gateway BACKGROUND.md). So the cap is named from
+#   FAR_PRICE up only; a cheaper stock's limit 4.90% or more past (5.88% before the open) gets the first clause alone, and so
+#   does one whose printed distance would not be above the cap.
+PAST_HEAD = " Its limit {limit} is {side} {trade}"
+PAST_NOW = {"BUY": ": a BUY limit above the market can fill as soon as it trades, at the market's price up to its limit.",
+            "SELL": ": a SELL limit below the market can fill as soon as it trades, at the market's price down to its limit."}
+PAST_OPEN = {"BUY": ": a BUY limit above the market can fill from the 09:30 ET open, at the market's price up to its limit.",
+             "SELL": ": a SELL limit below the market can fill from the 09:30 ET open, at the market's price down to its limit."}
+PAST_FAR = (", by {pct:.1f}%. For a stock at this price, IBKR cancels a limit priced more than {cap}% past its own current price "
+            "{when} (the cap its cancel messages state), and its price can differ from the delayed trade shown.")
+FAR_IN, FAR_PRE, FAR_CHEAP, FAR_PRICE = 2.94, 5.88, 4.90, 54.0
+
+
+def _past(o, q=None, now=None):
+    """The sentence for a LMT strictly past the last trade of the check's quote row q; "" for any other order, with no row, or
+    with a row that has no last trade. {trade} is _quote_price's own words, 'the last trade 130.71 (traded ...)'."""
+    if o["type"] != "LMT" or not _pos(o.get("limit")) or q is None or not _pos(q[0].get("last")):
+        return ""
+    import paper                        # lazy, as in _sleeve_lines
+    now = now or datetime.now(ET)
+    p, words = _quote_price(q[0], q[1], q[2], now)
+    act, limit, shown = o["action"], o["limit"], round(p, 2)
+    if not (limit > max(p, shown) if act == "BUY" else limit < min(p, shown)):      # strictly past, as both are printed
+        return ""
+    head = PAST_HEAD.format(limit=_n(limit), side="above" if act == "BUY" else "below", trade=words.removeprefix("at "))
+    inside, pct = paper._session(now), 100 * abs(limit / p - 1)
+    cap = FAR_IN if inside else FAR_PRE
+    if pct > (cap if p >= FAR_PRICE else max(cap, FAR_CHEAP)) - 1e-9:
+        if p < FAR_PRICE or round(pct, 1) <= cap:
+            return head + "."
+        return head + PAST_FAR.format(pct=pct, cap=f"{cap:.2f}", when="during the session" if inside else "before the open")
+    return head + (PAST_NOW if inside or o.get("outside_hours") else PAST_OPEN)[act]
+
+
 def _effect(q0, dq, ref):
     """What an order of signed size dq does to a position q0; ref(m, side) names the position ("your 60-share long")."""
     n, m = abs(dq), abs(q0)
@@ -887,13 +930,15 @@ def _check(link, place, ctx, now, say=None, retry=False, quotes=None):
         tried = True
         try:
             need = [o["symbol"] for _, o in orders if whatif_args(o)["limit"] is None and whatif_args(o)["aux"] is None]
+            need += [o["symbol"] for _, o in orders if o["type"] == "LMT"]     # valued at its limit; its last trade is for
+                                                                               # _past, so after the names a value needs
             qrows = quotes.rows_for(need, now) if need else {}
         except Exception as e:              # noqa: BLE001 - the look's prices, with the reason
             qrows = {}
             (say or (lambda m: None))(f"check_orders: quotes not read ({type(e).__name__}: {e})"[:300])
         if quotes.off:
             raw["quotes_off"] = quotes.off
-    qv = lambda o: _value(o, ctx, qrows.get(o["symbol"]), tried, now)
+    qv = lambda o: _value(o, ctx, qrows.get(o["symbol"]), tried, now) + "." + _past(o, qrows.get(o["symbol"]), now)
     co_say = lambda i, o: (" " + says[i] if co.V2 and o.get("close_only") and says.get(i) else "")   # what-if error lines
     sent_say = lambda i: (says[i] + " " if says.get(i) else "")
     shown = []                              # whether a printed line carries a sleeve sentence: the head line goes with it
@@ -905,7 +950,7 @@ def _check(link, place, ctx, now, say=None, retry=False, quotes=None):
         if w and BAND_KEY in w and band is None:
             band = w.split(". ")[0].rstrip(".") + "."
         if r.get("error") == "timeout" and not _figures(r):
-            lines.append((i, f"{i}. {_desc(o)}: {qv(o)}. IBKR did not answer within {WHATIF_TIMEOUT:g} s: no IBKR figures "
+            lines.append((i, f"{i}. {_desc(o)}: {qv(o)} IBKR did not answer within {WHATIF_TIMEOUT:g} s: no IBKR figures "
                              "for this order, and it is not in the all-orders line." + co_say(i, o)))
             shown.append(bool(co_say(i, o)))
         elif _dup(r):
@@ -916,7 +961,7 @@ def _check(link, place, ctx, now, say=None, retry=False, quotes=None):
             lines.append((i, (t if not co_say(i, o) else t.rstrip().rstrip(".") + "." + co_say(i, o))))
             shown.append(bool(co_say(i, o)))
         else:
-            lines.append((i, f"{i}. {_desc(o)}: {qv(o)}. {sent_say(i)}{_account(o, held, resting)} {_ibkr(r)}"))
+            lines.append((i, f"{i}. {_desc(o)}: {qv(o)} {sent_say(i)}{_account(o, held, resting)} {_ibkr(r)}"))
             shown.append(bool(sent_say(i)))
     out = ([head] + ([HEAD_POSITION] if ledger and any(shown) else []) + ([BAND_HEAD + band] if band else []) + [before]
            + [l for _, l in sorted(lines)])

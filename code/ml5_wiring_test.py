@@ -53,6 +53,8 @@ def check(name, good, detail=""):
 # ---------------------------------------------------------------- a canned forecast4 result and a real book
 CANNED = ("forecasts legend line\n\nsym close range1 range5 gap1\nAAPL 230.00 1.2% 3.1% 0.4%\nMSFT 480.00 1.0% 2.8% 0.3%"
           "\n\n" + forecast4.TRACK_RECORD)
+# ML5.4 (build3): what ML5 serves for CANNED with no book: the same text with forecast5's record in place of forecast4's
+CANNED_ML5 = CANNED[:-len("\n\n" + forecast4.TRACK_RECORD)] + "\n\n" + forecast5.TRACK_RECORD
 F4_CALLS = []
 _real_f4_run = forecast4.run
 
@@ -77,17 +79,23 @@ check("fixture: the book is JSON (the record and the Claude path's file)", json.
 ARGS = {"symbols": ["AAPL", "MSFT"]}
 
 # ---------------------------------------------------------------- 1. the registry and the system text
-check("1. ML5 is forecast5, at its VERSION ML5.3", ml_tools.module("ML5") is forecast5
-      and ml_tools.version_of({"ml": True, "ml_tool": "ML5"}) == "ML5.3")
+check("1. ML5 is forecast5, at its VERSION ML5.4", ml_tools.module("ML5") is forecast5
+      and ml_tools.version_of({"ml": True, "ml_tool": "ML5"}) == "ML5.4")
 check("1. an ML5 sleeve is no longer 'unknown' (it gets a look)",
       ml_tools.unknown({"a": {"ml": True, "ml_tool": "ML5"}, "b": {"ml": True, "ml_tool": "ML9"}}) == ["b"])
 s4 = trader.live_system(30000, D, ml=True, ml_tool="ML4")
 s5 = trader.live_system(30000, D, ml=True, ml_tool="ML5")
 check("1. an ML5 sleeve's system text is an ML4 sleeve's (step 3 is S3_ML4), not S3_ML's", s5 == s4 and trader.S3_ML4 in s5
       and trader.S3_ML not in s5)
-check("1. ML5's SPEC is forecast4's with the book sentence added (name and parameters unchanged)",
+# ML5.4 (build3): ML5's description is forecast4's with its one DESC_SESSION_OLD phrase replaced by DESC_SESSION_NEW, then
+# forecast5's own description text (description5: the book sentences and, since ML5.4, DESC_END); exact equality
+check("1. ML5's SPEC is forecast4's description (DESC_SESSION_OLD replaced by DESC_SESSION_NEW, once) followed by forecast5's "
+      "own description text (name and parameters unchanged)",
       forecast5.SPEC["name"] == "forecast" and forecast5.SPEC["parameters"] == forecast4.SPEC["parameters"]
-      and forecast5.SPEC["description"].startswith(forecast4.DESCRIPTION) and forecast5.SPEC["description"] != forecast4.DESCRIPTION)
+      and forecast4.DESCRIPTION.count(forecast5.DESC_SESSION_OLD) == 1
+      and forecast5.SPEC["description"] == (forecast4.DESCRIPTION.replace(forecast5.DESC_SESSION_OLD, forecast5.DESC_SESSION_NEW)
+                                            + " " + forecast5.description5(forecast5.DESC_MEASURED_FIGURES))
+      and forecast5.SPEC["description"] != forecast4.DESCRIPTION)
 
 # ---------------------------------------------------------------- 2. tools.run passes a book only when there is one
 F4_CALLS.clear()
@@ -107,7 +115,19 @@ check("2. ML5 with a book through tools.run: the line is in the result", MARK in
 out5b = tools.run(None, "forecast", ARGS, ml_tool="ML5", sleeve_value=30000.0, look=("s", "t2"), book=BOOK)
 check("2. the line is shown once a look (the second table of the same look has none)", MARK not in out5b and HEAD not in out5b, out5b[:200])
 out5n = tools.run(None, "forecast", ARGS, ml_tool="ML5", sleeve_value=30000.0, look=("s", "t3"), book=None)
-check("2. ML5 with no book: forecast4's text byte for byte", out5n == CANNED)
+# ML5.4 (build3): with no book, forecast4's text with forecast4.TRACK_RECORD replaced by forecast5.TRACK_RECORD where the
+# record is served, and byte for byte otherwise (a canned table without the record); exact equality both ways
+_canned = CANNED
+CANNED = _canned[:-len("\n\n" + forecast4.TRACK_RECORD)]          # the same table, no record served
+try:
+    out5n_norec = tools.run(None, "forecast", ARGS, ml_tool="ML5", sleeve_value=30000.0, look=("s", "t3b"), book=None)
+finally:
+    CANNED = _canned
+check("2. ML5 with no book: forecast4's text with forecast5's record in place of forecast4's where the record is served, "
+      "byte for byte otherwise",
+      CANNED.endswith("\n\n" + forecast4.TRACK_RECORD)
+      and out5n == CANNED_ML5 and out5n_norec == CANNED[:-len("\n\n" + forecast4.TRACK_RECORD)],
+      (out5n[-200:], out5n_norec[-200:]))
 
 # ---------------------------------------------------------------- 3. the gpt-oss path (agent.gptoss_look)
 
@@ -293,7 +313,8 @@ try:
           m.server.tools["forecast"][0] == forecast5.SPEC["description"])
     m = mcp(2)
     r = m.research("forecast", ARGS)
-    check("5. MCP: no TRADER_BOOK_FILE gives no book and no line", m.BOOK is None and HEAD not in r and r.startswith(CANNED))
+    check("5. MCP: no TRADER_BOOK_FILE gives no book and no line (ML5.4: forecast5's record in place of forecast4's)",
+          m.BOOK is None and HEAD not in r and r.startswith(CANNED_ML5))
     bad = TMP / "bad_book.json"
     bad.write_text("[1, 2]", encoding="utf-8")
     m = mcp(3, TRADER_BOOK_FILE=str(bad))
@@ -361,7 +382,7 @@ try:
     live.record_look(now, "base-30k-ml", dict(M5, effort="high"), "STATE", st, None, [], [], [], True)
     rec = json.loads((TMP / "live" / "2026-11-30" / "base-30k-ml-1000.json").read_text(encoding="utf-8"))
     check("7. the look record's state has the book, so a line can be rebuilt", rec["state"]["book"] == BOOK
-          and forecast5.book_parts(rec["state"]["book"])["hist"] == MARK and rec["ml_tool"] == "ML5.3")
+          and forecast5.book_parts(rec["state"]["book"])["hist"] == MARK and rec["ml_tool"] == "ML5.4")
 finally:
     live.LIVE = real_live_dir
 
@@ -393,13 +414,13 @@ try:
     LOGGED.clear()
     failed = live.compute_versions()
     check("9. ML4 and ML5 in use: the shared compute runs once, and the log says ML5 has ML4's file",
-          calls == ["ML2", "ML4/5"] and failed == [] and any("ML5.3" in x and "computed above" in x for x in LOGGED), (calls, LOGGED))
+          calls == ["ML2", "ML4/5"] and failed == [] and any("ML5.4" in x and "computed above" in x for x in LOGGED), (calls, LOGGED))
     calls.clear()
     paper.sleeves = lambda: {"b": {"ml": True, "ml_tool": "ML5"}}
     LOGGED.clear()
     live.compute_versions()
-    check("9. ML5 alone: ML2, then ML5's own compute, logged as ML5.3", calls == ["ML2", "ML4/5"]
-          and any("forecasts for the ML arm (ML5.3): as of 20261127, 2 symbols" in x for x in LOGGED), LOGGED)
+    check("9. ML5 alone: ML2, then ML5's own compute, logged as ML5.4", calls == ["ML2", "ML4/5"]
+          and any("forecasts for the ML arm (ML5.4): as of 20261127, 2 symbols" in x for x in LOGGED), LOGGED)
 finally:
     f2.compute, forecast4.compute, forecast5.compute, paper.sleeves = real
 

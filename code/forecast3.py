@@ -393,9 +393,11 @@ def _outside_rows(gw, syms, as_of, budget):
     return out
 
 
-def _market_now(gw, mline, fc3, sim, now):
+def _market_now(gw, mline, fc3, sim, now, half=False):
     """The market-now line: SPY's move since the last close (pre-market quote before 09:30, today's 30-minute bars in
-    the session) and, if NOW_SHIPS, size_scale_now next to the morning size_scale."""
+    the session) and, if NOW_SHIPS, size_scale_now next to the morning size_scale.
+    ML5.4 H1: with half (forecast.half_scope holds), the half day's line is the full day's from 09:30 to 12:59 ET and
+    "market now: the session has closed" from 13:00 ET; before 09:30 the pre-market branch, unchanged."""
     if sim:
         return None                                     # the simulator has no clock or bars for it
     m = re.search(r"size_scale ([\d.]+)", mline)
@@ -425,9 +427,9 @@ def _market_now(gw, mline, fc3, sim, now):
         except Exception as e:                          # noqa: BLE001
             mv = f"SPY pre-market quote unavailable ({type(e).__name__})"
         return f"market now: {mv}" + (f"; size_scale_now {ss:g} (the morning value until 09:30)" if NOW_SHIPS and ss else "")
-    if mins >= 16 * 60:
+    if mins >= (forecast.HALF_CLOSE_MIN if half else 16 * 60):
         return "market now: the session has closed"
-    if today in _holidays()[1]:
+    if not half and today in _holidays()[1]:
         return "market now: no intraday line on half-days"
     try:
         days = by_day(gw.bars("SPY", duration="2 D", bar_size="30 mins", what="TRADES", rth=True, timeout=10.0) or [])
@@ -528,7 +530,10 @@ def run(gw, args, sleeve_value=None, look=None):
                    + "; ".join(events + ([f"{', '.join(mac)} before the open (every name)"] if mac else [])))
     lines[ci:ci] = add
     mi = next((i for i, x in enumerate(lines) if x.startswith("market:")), None)
-    now_line = _market_now(gw, lines[mi], fc3, sim, _now()) if mi is not None else None
+    now = _now()
+    half = not sim and forecast.half_scope(as_of, now)  # ML5.4 H1 (forecast.run logged a mismatch already)
+    now_line = None if mi is None else _market_now(gw, lines[mi], fc3, sim, now, half=True) if half else \
+        _market_now(gw, lines[mi], fc3, sim, now)       # a full day: the call as before
     if now_line:
         lines.insert(mi + 1, now_line)
     return "\n".join(lines)

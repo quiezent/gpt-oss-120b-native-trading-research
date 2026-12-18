@@ -273,6 +273,7 @@ paper.sync_fills = lambda gw: None
 live.reconcile = lambda gw: None
 live.book_dividends = lambda gw=None: None
 live.macro_rebuild = lambda: None
+live.widen_update = lambda: None            # never a real fetch from a test
 live.log = lambda m, *a, **k: logged.append(m)
 trader.universe = lambda: ["AAA"]
 calls.clear()

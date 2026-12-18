@@ -11,6 +11,11 @@ date, so a regression to the local date fails here (checked below by putting the
 
 Offline: the forecast cache is a one-row file in a temp folder; the 8-K check, the macro line and the session ranges are
 stubbed, and the gateway refuses every attribute.
+
+ML5.4 (the half day): on a look dated on a half day (live.HALF_DAYS) whose table is as of the close before it, range1 is
+scaled by 0.55 and a "half day:" line is printed (forecast.half_scope). Fri 27 Nov 2026 is such a day, so the two cases of
+27 Nov with the 25 Nov close expect the scaled row and the line; the case with the 24 Nov close (one session behind) is
+not as of the close before the half day and expects the row unscaled and no line. The staleness label is unchanged.
 """
 
 import datetime as dtmod
@@ -95,8 +100,14 @@ class NoGW:
         raise AttributeError(f"offline test: no gateway ({name})")
 
 
-def head(as_of, tmp):
-    """The first line of forecast.run's result with a one-row cache whose close is as_of."""
+HALF = {("2026-11-27 08:00", "20261125"), ("2026-11-27 13:00", "20261125")}     # ML5.4: half day, the close before it
+ROW_FULL = "ZZ 100 1(0.75-1.5) 1.2 25 na na na na"
+ROW_HALF = "ZZ 100 0.55(0.41-0.83) 1.2 25 na na na na"   # 2.0, 1.5, 3.0 times 0.55, halved, 2 decimals (1.65/2 -> 0.83)
+
+
+def head(as_of, tmp, half=False):
+    """The first line of forecast.run's result with a one-row cache whose close is as_of (half: the ML5.4 half-day
+    expectation, range1 times 0.55 and one "half day:" line; else the row as before and no such line)."""
     forecast.OUT = tmp / as_of
     forecast.OUT.mkdir(parents=True, exist_ok=True)
     row = {"close": 100.0, "range1_pct": 2.0, "range1_lo": 1.5, "range1_hi": 3.0, "absr1_pct": 1.2, "vol20_pct": 25.0,
@@ -106,21 +117,22 @@ def head(as_of, tmp):
     (forecast.OUT / f"fc_{as_of}.json").write_text(json.dumps({"as_of": as_of, "market": market, "forecasts": {"ZZ": row}}),
                                                    encoding="utf-8")
     txt = forecast.run(NoGW(), {"symbols": ["ZZ"]})
-    assert "ZZ 100 1(0.75-1.5) 1.2 25 na na na na" in txt, txt
+    assert (ROW_HALF if half else ROW_FULL) in txt, txt
+    assert sum(x.startswith("half day:") for x in txt.splitlines()) == (1 if half else 0), txt
     return txt.splitlines()[0]
 
 
 def main():
     import live                                  # _prev_session drops every holiday silently if this import fails
     assert {"2026-11-26", "2026-12-25", "2027-01-18"} <= live.HOLIDAYS, sorted(live.HOLIDAYS)
-    forecast._session = lambda gw, syms, iv_hint=None: ("session ranges from 09:30 ET", {})
+    forecast._session = lambda gw, syms, iv_hint=None, half=False: ("session ranges from 09:30 ET", {})   # ML5.4: half
     events.live = lambda gw, syms, base=None, **kw: {"rows": {}}
     macro_feats.macro_today = lambda *a, **k: "macro: (stub)"
     tmp = Path(tempfile.mkdtemp())
     bad = []
     for et, as_of, want, why in CASES:
         with Clock(et):
-            h = head(as_of, tmp)
+            h = head(as_of, tmp, (et, as_of) in HALF)
             today, prev = forecast._today_et(), forecast._prev_session(forecast._today_et())
             machine = dtmod.datetime.now().date()
         got = STALE in h

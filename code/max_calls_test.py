@@ -299,6 +299,8 @@ try:
         wd = Path(tempfile.mkdtemp())
         call, trace = agent.claude_look("claude-fable-5-2", "SYSTEM", "STATE", SPEC, wd, "xhigh", max_calls=mc)
         cmd, env = cli[0]
+        shas = (trace[-1]["cli_system_sha"], __import__("hashlib").sha256(cmd[cmd.index("--system-prompt") + 1].encode()).hexdigest()[:16])
+        check(f"claude_look (max_calls {mc}): the trace has the hash of what went in as --system-prompt", shas[0] == shas[1] and len(shas[0]) == 16, shas)
         cfg = json.loads((wd / "mcp.json").read_text(encoding="utf-8"))["mcpServers"]["trader"]["env"]
         got_cli[mc] = (cmd[cmd.index("--system-prompt") + 1].split("\n\n", 1)[1][:69], env["TRADER_MAX_CALLS"], cfg["TRADER_MAX_CALLS"])
     raised = []
