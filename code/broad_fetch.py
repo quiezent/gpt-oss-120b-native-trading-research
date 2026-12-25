@@ -32,7 +32,7 @@ BAD_NAME = re.compile(r"\b(warrants?|rights?|units?|preferred|depositary shares?
 
 
 def _get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "trader-training research (paper account)"})
+    req = urllib.request.Request(url, headers={"User-Agent": "market-data/1.0"})     # a plain client name, no project or account
     with urllib.request.urlopen(req, timeout=60) as r:
         return r.read().decode("utf-8", "replace")
 

@@ -27,7 +27,8 @@ from zoneinfo import ZoneInfo
 import paper
 
 ET = paper.ET
-WINDOW = 6                     # sessions through last_day in which the sleeves were told the end date (the Researcher's read)
+WINDOW = 6                     # sessions through last_day in which a sleeve is told the end date (the Researcher's read) when its
+                               # entry gives no "end_notice" (live.end_notice_of: sleeves.json, one number per sleeve)
 DAY_ENDS = dtime(20, 0)        # ET: the end of after-hours trading
 HOW = {
     "first_session": "the first trading session after the sleeve was set up (`start`); its first look was that day",
@@ -117,11 +118,11 @@ def first_session(start):
     return d
 
 
-def first_told(day):
-    """YYYYMMDD of the first of the WINDOW sessions through `day`."""
+def first_told(day, sessions=WINDOW):
+    """YYYYMMDD of the first of the `sessions` sessions through `day`: the day itself when a sleeve is told on it alone."""
     import live
     d, n = datetime.strptime(day, "%Y%m%d").date(), 1
-    while n < WINDOW:
+    while n < sessions:
         d -= timedelta(days=1)
         n += live.trading_day(d)
     return f"{d:%Y%m%d}"
@@ -358,11 +359,13 @@ def main(argv=None):
             why.append(f"{n}: {w['missing']} fills without a commission")
     close, bad = official(day, sorted({s for w in books.values() for s in w["pos"]} | {"SPY"}))
     why += [f"no official close for {s}: {w}" for s, w in bad.items()]
-    sl, since, rows, left = paper.sleeves(), first_told(day), {}, None
+    import live
+    sl, rows, left = paper.sleeves(), {}, None
+    since = {n: first_told(day, live.end_notice_of(sl[n])) for n in names}
     if not why:
         left = orders_left(day, names)
         for n in names:
-            rows[n], off = result_of(day, n, sl[n], close, since, left)
+            rows[n], off = result_of(day, n, sl[n], close, since[n], left)
             if abs(off) > 0.01:
                 why.append(f"{n}: the result and the book differ by {off:.2f}")
     for w in why:
@@ -371,11 +374,12 @@ def main(argv=None):
         return 1
     for n, r in rows.items():
         o, c = r["left_open"], r["closed_itself"]
-        print(f"{n:18} {r['start_cash']:>9,.0f} -> {r['final_value']:>11,.2f}  {r['return_pct']:>+8.2f}%   since {since} closed itself "
+        print(f"{n:18} {r['start_cash']:>9,.0f} -> {r['final_value']:>11,.2f}  {r['return_pct']:>+8.2f}%   since {c['from']} closed itself "
               f"{c['realized']:>+10,.2f}; left open {o['count']} ({'-' if o['gross_x'] is None else format(o['gross_x'], '.2f')}x, {o['unrealized']:+,.2f})"
               + (f"; orders left {r['orders_left']['count']}, {len(r['orders_left']['no_position'])} with no position, "
                  f"{len(r['orders_left']['beyond_position'])} names beyond it" if r["orders_left"] else ""))
-    for x in look_first(day, since):
+    for x in look_first(day, min(first_told(day), *since.values())):         # six sessions at least: a split that was not booked
+                                                                             # is logged once, on its ex-date, told or not
         print("  look at this line of the log first:", x[:220])
     if a.go:
         final_path(day).write_text(json.dumps({"last_day": day, "written": paper.now_iso(), "spy_close": close.get("SPY"), "fields": HOW,

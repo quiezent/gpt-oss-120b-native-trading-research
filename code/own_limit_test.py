@@ -542,17 +542,11 @@ def old_module(name):
 
 T0, C0 = old_module("trader"), old_module("checks")
 
-# 30 Nov 2026 (the Researcher): both market-table legends say an ETF's beta is not shrunk. The one change to the system
-# text since the reference commit: the old text must hold the old legend exactly once, and nothing else may differ.
-BETA_OLD = "beta = 60-session beta to SPY, shrunk one third toward 1"
-BETA_NEW = "beta = 60-session beta to SPY (a stock's is shrunk one third toward 1; an ETF's is not)"
-
-
-def legend(s):
-    return s.replace(BETA_OLD, BETA_NEW) if isinstance(s, str) and s.count(BETA_OLD) == 1 else None
+# What the Researcher has corrected in the system text since the older commit (text_since.py): nothing else may differ.
+from text_since import now as legend  # noqa: E402
 combos = [dict(ml=ml, news=nw, kelly=k, max_gross=mg, ml_tool=t) for ml in (False, True) for nw in (False, True)
           for k in (False, True) for mg in (2.0, None, 1.5) for t in (None, "ML4")]
-check("as before: the system text without the term, against 7fa16b14, the beta legend aside (48 combinations)",
+check("as before: the system text without the term, against 7fa16b14, the Researcher's corrections since aside (48 combinations)",
       all(trader.live_system(90000, "2026-11-18", **c) == legend(T0.live_system(90000, "2026-11-18", **c)) for c in combos))
 recs = sorted(Path(ROOT / "runs" / "live" / "2026-11-17").glob("*-1530.json"))[:10]
 same = []

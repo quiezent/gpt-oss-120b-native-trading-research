@@ -7248,5 +7248,6450 @@
   "industry": "",
   "stock_type": "ETF",
   "long_name": "ISHARES MSCI SOUTH KOREA ETF"
+ },
+ "IMVT": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "IMMUNOVANT INC"
+ },
+ "SYNA": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "SYNAPTICS INC"
+ },
+ "FERG": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "FERGUSON ENTERPRISES INC"
+ },
+ "IAG": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "IAMGOLD CORP"
+ },
+ "HBM": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "HUDBAY MINERALS INC"
+ },
+ "GRRR": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "GORILLA TECHNOLOGY GROUP INC"
+ },
+ "BIL": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "SS SPDR BB 1-3M T-BILL ETF"
+ },
+ "UTI": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "UNIVERSAL TECHNICAL INSTITUT"
+ },
+ "TIC": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "TIC SOLUTIONS INC"
+ },
+ "CLOV": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "CLOVER HEALTH INVESTMENTS CO"
+ },
+ "GRND": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "GRINDR INC"
+ },
+ "CECO": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "CECO ENVIRONMENTAL CORP"
+ },
+ "PHR": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "PHREESIA INC"
+ },
+ "AURA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "AURA BIOSCIENCES INC"
+ },
+ "EVMN": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "EVOMMUNE INC"
+ },
+ "TLS": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "TELOS CORPORATION"
+ },
+ "SMWB": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "SIMILARWEB LTD"
+ },
+ "CRNC": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "CERENCE INC"
+ },
+ "LINC": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "LINCOLN EDUCATIONAL SERVICES"
+ },
+ "CTRI": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "CENTURI HOLDINGS INC"
+ },
+ "WIX": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "WIX.COM LTD"
+ },
+ "OSS": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "ONE STOP SYSTEMS INC"
+ },
+ "DSGX": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "DESCARTES SYSTEMS GRP/THE"
+ },
+ "HTHT": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "ADR",
+  "long_name": "H WORLD GROUP LTD-ADR"
+ },
+ "JDZG": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "JIADE LTD CL-A"
+ },
+ "SWMR": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "SWARMER INC"
+ },
+ "SUPX": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "SUPERX AI TECHNOLOGY LTD"
+ },
+ "GCTS": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "GCT SEMICONDUCTOR HOLDING IN"
+ },
+ "BTTC": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "BLACK TITAN CORP"
+ },
+ "NTCL": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "NETCLASS TECHNOLOGY INC"
+ },
+ "WORX": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "SCWORX CORP"
+ },
+ "BOXX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ALPHA ARCHITECT 1-3 MNTH BOX"
+ },
+ "AMDL": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GRANITESHARES 2XLONG AMD ETF"
+ },
+ "RGTX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DEFIANCE DAILY T2XL RGTI ETF"
+ },
+ "IONX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DEFIANCE DLY T 2X L IONQ ETF"
+ },
+ "WDCX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "TRADR 2X LONG WDC DAILY ETF"
+ },
+ "DOLE": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "DOLE PLC"
+ },
+ "NVDQ": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "T-REX 2X INVERSE NVIDIA DLY"
+ },
+ "NVD": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GRANITESH 2XSHT NVDA ETF-USD"
+ },
+ "APLE": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "APPLE HOSPITALITY REIT INC"
+ },
+ "ASTL": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "ALGOMA STEEL GROUP INC"
+ },
+ "NVDY": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "YIELDMAX NVDA OPTION INC ETF"
+ },
+ "NVDX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "T-REX 2X LNG NVIDIA DLY TRGT"
+ },
+ "NVDL": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GRANITESH 2X LNG NVDA ETF"
+ },
+ "SFL": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "SFL CORP LTD"
+ },
+ "MFA": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "MFA FINANCIAL INC"
+ },
+ "DAMD": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DEFIANCE DT 2X SHT AMD ETF"
+ },
+ "ETHU": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "2X ETHER ETF"
+ },
+ "ETHT": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "PROSHARES ULTRA ETHER ETF"
+ },
+ "MVLL": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GRANITE 2X LONG MRVL ETF"
+ },
+ "LMND": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "LEMONADE INC"
+ },
+ "QDEL": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "QUIDELORTHO CORP"
+ },
+ "GLWG": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "LEVERAGE SHARES 2X GLW"
+ },
+ "CRI": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "CARTER'S INC"
+ },
+ "HNST": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "HONEST CO INC/THE"
+ },
+ "PTRN": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "PATTERN GROUP INC-CL A"
+ },
+ "VIXM": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "PROSHARES VIX MID-TERM FUT"
+ },
+ "NEOG": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "NEOGEN CORP"
+ },
+ "BMNU": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "T-REX 2X LG BMNR DT ETF"
+ },
+ "SNDU": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "T-REX 2X LG SNDK DT ETF"
+ },
+ "MUX": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "MCEWEN INC"
+ },
+ "GILT": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "GILAT SATELLITE NETWORKS LTD"
+ },
+ "WGS": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "GENEDX HOLDINGS CORP "
+ },
+ "SMX": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "SMX SECURITY MATTERS PLC"
+ },
+ "REET": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES GLOBAL REIT ETF"
+ },
+ "AMH": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "AMERICAN HOMES 4 RENT- A"
+ },
+ "CGMU": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "CAP GROUP MUNICIPAL INCOME"
+ },
+ "SRPT": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "SAREPTA THERAPEUTICS INC"
+ },
+ "SVM": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "SILVERCORP METALS INC"
+ },
+ "ETOR": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "ETORO GROUP LTD-A"
+ },
+ "ZYME": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ZYMEWORKS INC"
+ },
+ "CXT": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "CRANE NXT CO"
+ },
+ "OXM": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "OXFORD INDUSTRIES INC"
+ },
+ "KYTX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "KYVERNA THERAPEUTICS INC"
+ },
+ "WEX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "WEX INC"
+ },
+ "SIG": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "SIGNET JEWELERS LTD"
+ },
+ "DUOT": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "DUOS TECHNOLOGIES GROUP INC"
+ },
+ "VTI": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VG MORNINGSTAR TS MKT ETF-US"
+ },
+ "ABVX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "ADR",
+  "long_name": "ABIVAX SA-ADR"
+ },
+ "XRPN": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "EVERNORTH HOLDINGS INC-A"
+ },
+ "BFAM": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "BRIGHT HORIZONS FAMILY SOLUT"
+ },
+ "JANX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "JANUX THERAPEUTICS INC"
+ },
+ "AORT": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ARTIVION INC"
+ },
+ "STAK": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "STAK INC-A"
+ },
+ "RYAM": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "RAYONIER ADVANCED MATERIALS"
+ },
+ "XIFR": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "XPLR INFRASTRUCTURE LP"
+ },
+ "ZROZ": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "PIMCO 25+ YR ZERO CPN US TIF"
+ },
+ "PAYS": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "PAYSIGN INC"
+ },
+ "CGNT": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "COGNYTE SOFTWARE LTD"
+ },
+ "DTM": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "DT MIDSTREAM INC"
+ },
+ "SOBO": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "SOUTH BOW CORP"
+ },
+ "MGK": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VNGRD MRGSTR MG CP GR ETF-UI"
+ },
+ "BRBR": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "BELLRING BRANDS INC"
+ },
+ "CIB": {
+  "industry": "Financial",
+  "stock_type": "ADR",
+  "long_name": "GRUPO CIBEST SA-ADR"
+ },
+ "IX": {
+  "industry": "Financial",
+  "stock_type": "ADR",
+  "long_name": "ORIX - SPONSORED ADR"
+ },
+ "BAP": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "CREDICORP LTD"
+ },
+ "LEA": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "LEAR CORP"
+ },
+ "IALT": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHRS SYS ALT ACT ETF"
+ },
+ "NXST": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "NEXSTAR MEDIA GROUP INC"
+ },
+ "RGA": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "REINSURANCE GROUP OF AMERICA"
+ },
+ "RHP": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "RYMAN HOSPITALITY PROPERTIES"
+ },
+ "AMG": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "AFFILIATED MANAGERS GROUP"
+ },
+ "TRAX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "FIRST TRACKS BIOTHERAPEUTICS"
+ },
+ "HG": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "HAMILTON INSURANCE GROU-CL B"
+ },
+ "SEPN": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "SEPTERNA INC"
+ },
+ "CHRD": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "CHORD ENERGY CORP"
+ },
+ "LAZ": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "LAZARD INC"
+ },
+ "COWZ": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "PACER US CASH COWS 100 ETF"
+ },
+ "DRAM": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ROUNDHILL MEMORY ETF"
+ },
+ "FOSL": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "FOSSIL GROUP INC"
+ },
+ "ELVR": {
+  "industry": "Basic Materials",
+  "stock_type": "ADR",
+  "long_name": "ELEVRA LITHIUM LTD"
+ },
+ "IMOS": {
+  "industry": "Technology",
+  "stock_type": "ADR",
+  "long_name": "CHIPMOS TECHNOLOGIES INC-ADR"
+ },
+ "PEPG": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "PEPGEN INC"
+ },
+ "NCNO": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "NCINO INC"
+ },
+ "GO": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "GROCERY OUTLET HOLDING CORP"
+ },
+ "MKTX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "MARKETAXESS HOLDINGS INC"
+ },
+ "NJR": {
+  "industry": "Utilities",
+  "stock_type": "COMMON",
+  "long_name": "NEW JERSEY RESOURCES CORP"
+ },
+ "STUB": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "STUBHUB HOLDINGS INC-CLASS A"
+ },
+ "AMPX": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "AMPRIUS TECHNOLOGIES INC"
+ },
+ "CWVX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "TRADR 2X LONG CRWV DAILY ETF"
+ },
+ "CRWG": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "LEVERAGE SHARES 2X CRWV"
+ },
+ "DLLL": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GRANITE 2X LONG DELL ETF"
+ },
+ "MUU": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DIREXION DAILY MU BULL 2X ET"
+ },
+ "MULL": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GRANITESHARES 2X LONG MU ETF"
+ },
+ "DRH": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "DIAMONDROCK HOSPITALITY CO"
+ },
+ "RLJ": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "RLJ LODGING TRUST"
+ },
+ "AZTA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "AZENTA INC"
+ },
+ "BW": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "BABCOCK & WILCOX ENTERPR"
+ },
+ "LMRI": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "LUMEXA IMAGING HOLDINGS INC"
+ },
+ "HPK": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "HIGHPEAK ENERGY INC"
+ },
+ "ELMT": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "ELMET GROUP CO/THE"
+ },
+ "ASPN": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "ASPEN AEROGELS INC"
+ },
+ "NYAX": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "NAYAX LTD"
+ },
+ "HGTY": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "HAGERTY INC-A"
+ },
+ "COF PRJ": {
+  "industry": "Financial",
+  "stock_type": "PREFERRED",
+  "long_name": "CAPITAL ONE FINANCIAL CO"
+ },
+ "ATRO": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "ASTRONICS CORP"
+ },
+ "AAPG": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "ADR",
+  "long_name": "ASCENTAGE PHARMA GR-ADR"
+ },
+ "WBTN": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "WEBTOON ENTERTAINMENT INC"
+ },
+ "NOVT": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "NOVANTA INC"
+ },
+ "DCTH": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "DELCATH SYSTEMS INC"
+ },
+ "DRTS": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ALPHA TAU MEDICAL LTD"
+ },
+ "MRCY": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "MERCURY SYSTEMS INC"
+ },
+ "MUZ": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DEFNC DT 2X SHT MU ETF"
+ },
+ "SKDD": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GRANTSHR 2X SHRT SK HYNX ETF"
+ },
+ "SMCZ": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DEFIANCE DT 2X SHRT SMCI ETF"
+ },
+ "MUD": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DIREXION DAILY MU BEAR 1X ET"
+ },
+ "STWD": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "STARWOOD PROPERTY TRUST INC"
+ },
+ "NMRK": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "NEWMARK GROUP INC-CLASS A"
+ },
+ "CIM": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "CHIMERA INVESTMENT CORP"
+ },
+ "GNL": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "GLOBAL NET LEASE INC"
+ },
+ "ADAM": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "ADAMAS TRUST INC"
+ },
+ "IAGG": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES INTL AGGREGATE BOND"
+ },
+ "FPE": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "FT-PREFERRED SECUR & INC ETF"
+ },
+ "SPHY": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "SS SPDR PORT HY BD IN ETF-UI"
+ },
+ "SKHZ": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "LEVERAGE SHARES 1X SHRT SKHY"
+ },
+ "AAPD": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DIREXION DAILY AAPL BEAR 1X"
+ },
+ "PLAB": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "PHOTRONICS INC"
+ },
+ "HOPE": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "HOPE BANCORP INC"
+ },
+ "ARMG": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "LEVERAGE SHARES 2X ARM"
+ },
+ "SMCX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DEFIANCE DLY TRG 2X LNG SMCI"
+ },
+ "SVRA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "SAVARA INC"
+ },
+ "GMRS": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "GMR SOLUTIONS INC-A"
+ },
+ "EIKN": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "EIKON THERAPEUTICS INC"
+ },
+ "STAA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "STAAR SURGICAL CO"
+ },
+ "VREX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "VAREX IMAGING CORP"
+ },
+ "KLAR": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "KLARNA GROUP PLC"
+ },
+ "ADNT": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ADIENT PLC"
+ },
+ "HUBG": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "HUB GROUP INC-CL A"
+ },
+ "NAT": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "NORDIC AMERICAN TANKERS LTD"
+ },
+ "FHB": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "FIRST HAWAIIAN INC"
+ },
+ "EDV": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANGUARD EXTENDED DUR TREAS"
+ },
+ "CHA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "ADR",
+  "long_name": "CHAGEE HOLDINGS LTD-ADR"
+ },
+ "FIP": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "FTAI INFRASTRUCTURE INC"
+ },
+ "OVID": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "OVID THERAPEUTICS INC"
+ },
+ "TSHA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "TAYSHA GENE THERAPIES INC"
+ },
+ "IDYA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "IDEAYA BIOSCIENCES INC"
+ },
+ "ASND": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ASCENDIS PHARMA A/S"
+ },
+ "HAWK": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "HAWKEYE 360 INC"
+ },
+ "CTVA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "CORTEVA INC"
+ },
+ "ORI": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "OLD REPUBLIC INTL CORP"
+ },
+ "YEXT": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "YEXT INC"
+ },
+ "CCC": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "CCC INTELLIGENT SOLUTIONS HO"
+ },
+ "HWC": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "HANCOCK WHITNEY CORP"
+ },
+ "TIGO": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "MILLICOM INTL CELLULAR S.A."
+ },
+ "QYLD": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GLOBAL X NASD 100 COV CALL"
+ },
+ "GOF": {
+  "industry": "",
+  "stock_type": "CLOSED-END FUND",
+  "long_name": "GUGGENHEIM STRATEGIC OPPORT"
+ },
+ "PLBL": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "POLIBELI GROUP LTD-A"
+ },
+ "ATEX": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "ANTERIX INC"
+ },
+ "NEXN": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "NEXXEN INTERNATIONAL LTD"
+ },
+ "AIFU": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "AIFU INC - CL A"
+ },
+ "CTY": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "CITY THERAPEUTICS INC"
+ },
+ "PANL": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "PANGAEA LOGISTICS SOLUTIONS"
+ },
+ "BLTE": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "ADR",
+  "long_name": "BELITE BIO INC - ADR"
+ },
+ "TRMK": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "TRUSTMARK CORP"
+ },
+ "XYLD": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GLOBAL X S&P 500 COVE CALL E"
+ },
+ "DX": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "DYNEX CAPITAL INC"
+ },
+ "TLH": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES 10-20 YEAR TREASURY"
+ },
+ "GOVT": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES US TREASURY BOND ETF"
+ },
+ "RCI": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "ROGERS COMMUNICATIONS INC-B"
+ },
+ "MSDL": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "MORGAN STANLEY DIRECT LENDIN"
+ },
+ "MOG B": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "MOOG INC-CLASS B"
+ },
+ "HDL": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "ADR",
+  "long_name": "SUPER HI INTERNATIONAL HOLDI"
+ },
+ "PLGO": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "PELAGOS INSURANCE CAPITAL LT"
+ },
+ "CAE": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "CAE INC"
+ },
+ "PXED": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "PHOENIX EDUCATION PARTNERS I"
+ },
+ "AVL": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DIREX DAI AV BULL 2X ETF-USD"
+ },
+ "SBIT": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "PROSHARES ULTRASHORT BITCOIN"
+ },
+ "SIX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GLOBAL X MAGNIFICENT SIX ETF"
+ },
+ "ENB": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "ENBRIDGE INC"
+ },
+ "YSS": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "YORK SPACE SYSTEMS INC"
+ },
+ "COLB": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "COLUMBIA BANKING SYSTEM INC"
+ },
+ "CDNL": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "CARDINAL INFRASTRUCTURE GR-A"
+ },
+ "SPXC": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "SPX TECHNOLOGIES INC"
+ },
+ "IQMM": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "PROSHARES GENIUS MNY MKT ETF"
+ },
+ "HTGC": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "HERCULES CAPITAL INC"
+ },
+ "WMG": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "WARNER MUSIC GROUP CORP-CL A"
+ },
+ "IE": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "IVANHOE ELECTRIC INC / US"
+ },
+ "RMIX": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "SUNCRETE INC-A"
+ },
+ "ADIG": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "ADI GLOBAL DISTRIB"
+ },
+ "NTLA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "INTELLIA THERAPEUTICS INC"
+ },
+ "ZVRA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ZEVRA THERAPEUTICS INC"
+ },
+ "QUIT": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ACHIEVE LIFE SCIENCES INC"
+ },
+ "PCRX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "PACIRA BIOSCIENCES INC"
+ },
+ "GME": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "GAMESTOP CORP-CLASS A"
+ },
+ "JEF": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "JEFFERIES FINANCIAL GROUP IN"
+ },
+ "XSD": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "SS SPDR S&P SEMICONDUCTOR"
+ },
+ "SBC": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "SBC MEDICAL GROUP HOLDINGS I"
+ },
+ "NMAX": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "NEWSMAX INC"
+ },
+ "STN": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "STANTEC INC"
+ },
+ "AKO B": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "ADR",
+  "long_name": "EMBOTELLADORA ANDINA-ADR B"
+ },
+ "HROW": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "HARROW INC"
+ },
+ "GRVY": {
+  "industry": "Technology",
+  "stock_type": "ADR",
+  "long_name": "GRAVITY CO LTD-SPONSORED ADR"
+ },
+ "TOP": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "TOP FINANCIAL GROUP LTD A"
+ },
+ "OBIO": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ORCHESTRA BIOMED HOLDINGS IN"
+ },
+ "JBSS": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "JOHN B. SANFILIPPO & SON INC"
+ },
+ "GHRS": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "GH RESEARCH PLC"
+ },
+ "SOMN": {
+  "industry": "Utilities",
+  "stock_type": "CONVPREFERRED",
+  "long_name": "SOUTHERN CO CORP UNIT"
+ },
+ "WCCB": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "WEST COAST COMMUNITY BANCORP"
+ },
+ "STRD": {
+  "industry": "Technology",
+  "stock_type": "PREFERRED",
+  "long_name": "MICROSTRATEGY INC 10% PERP STRIDE P"
+ },
+ "GEF B": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "GREIF INC-CL B"
+ },
+ "GS PRA": {
+  "industry": "Financial",
+  "stock_type": "PREFERRED",
+  "long_name": "GOLDMAN SACHS GROUP INC DEP SH REPS"
+ },
+ "VDC": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANGUARD CONSUMER STAPLE ETF"
+ },
+ "BULL": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "WEBULL CORP"
+ },
+ "VTV": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANGUARD MRNGSTR VAL ETF-AUI"
+ },
+ "VYM": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANGUARD HIGH DVD YIELD ETF"
+ },
+ "PGX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "INVESCO PREFERRED ETF"
+ },
+ "LADR": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "LADDER CAPITAL CORP-REIT"
+ },
+ "ARR": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "ARMOUR RESIDENTIAL REIT INC"
+ },
+ "PFF": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES PREFERRED & INCOME S"
+ },
+ "RETO": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "RETO ECO-SOLUTIONS INC-A"
+ },
+ "BHF": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "BRIGHTHOUSE FINANCIAL INC"
+ },
+ "PFFD": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GLOBAL X US PREFERRED ETF"
+ },
+ "LVHI": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "FRANKLIN INTERNATIONAL LOW V"
+ },
+ "BND": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANGUARD TOTAL BOND MARKET"
+ },
+ "CLM": {
+  "industry": "",
+  "stock_type": "CLOSED-END FUND",
+  "long_name": "CORNERSTONE STRATEGIC INVEST"
+ },
+ "CRF": {
+  "industry": "",
+  "stock_type": "CLOSED-END FUND",
+  "long_name": "CORNERSTONE TOTAL RETURN"
+ },
+ "MSTY": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "YIELDMAX MSTR OPTION IS ETF"
+ },
+ "APAM": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "ARTISAN PARTNERS ASSET MA -A"
+ },
+ "GRDX": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "GRIDAI TECHNOLOGIES CORP"
+ },
+ "FIRY": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "FIRY INC"
+ },
+ "PI": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "IMPINJ INC"
+ },
+ "HUYA": {
+  "industry": "Technology",
+  "stock_type": "ADR",
+  "long_name": "HUYA INC-ADR"
+ },
+ "RDVT": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "RED VIOLET INC"
+ },
+ "OPTT": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "OCEAN POWER TECHNOLOGIES INC"
+ },
+ "AMPG.RT.B": {
+  "industry": "Communications",
+  "stock_type": "RIGHT",
+  "long_name": "AMPLITECH GROUP INC RT-B"
+ },
+ "RDACR": {
+  "industry": "Diversified",
+  "stock_type": "RIGHT",
+  "long_name": "RISING DRAGON ACQUISITION CO"
+ },
+ "OGEN": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ORAGENICS INC"
+ },
+ "SST": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "SYSTEM1 INC"
+ },
+ "NPCE": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "NEUROPACE INC"
+ },
+ "NMAD": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "NOMAD POWER SOLUTIONS INC"
+ },
+ "LVWR": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "LIVEWIRE GROUP INC"
+ },
+ "STVN": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "STEVANATO GROUP SPA"
+ },
+ "TACT": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "TRANSACT TECHNOLOGIES INC"
+ },
+ "YALA": {
+  "industry": "Technology",
+  "stock_type": "ADR",
+  "long_name": "YALLA GROUP LTD"
+ },
+ "IDN": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "INTELLICHECK INC"
+ },
+ "GNSS": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "GENASYS INC"
+ },
+ "TUYA": {
+  "industry": "Technology",
+  "stock_type": "ADR",
+  "long_name": "TUYA INC"
+ },
+ "HUCK": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "HUCKLEBERRY AI INC"
+ },
+ "CMRC": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "COMMERCE.COM INC"
+ },
+ "WIMI": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "WIMI HOLOGRAM CLOUD INC-B"
+ },
+ "SQNS": {
+  "industry": "Technology",
+  "stock_type": "ADR",
+  "long_name": "SEQUANS COMMUNICATIONS-ADR"
+ },
+ "REM": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES MORTGAGE REAL ESTATE"
+ },
+ "MORT": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANECK MORTGAGE REIT INCOME"
+ },
+ "FCUV": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "FOCUS UNIVERSAL INC"
+ },
+ "FCDH": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "FORCENDRA HOLDING LTD"
+ },
+ "MBOT": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "MICROBOT MEDICAL INC"
+ },
+ "DVLT": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "DATAVAULT AI INC"
+ },
+ "ZBAO": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "ZHIBAO TECHNOLOGY INC"
+ },
+ "ONFO": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "ONFOLIO HOLDINGS INC"
+ },
+ "GDHG": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "GOLDEN HEAVEN GROUP HOLDINGS"
+ },
+ "FCHL": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "FITNESS CHAMPS HOLDINGS LTD"
+ },
+ "GMM": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "GLOBAL MOFY AI LTD-A"
+ },
+ "NMZ RT": {
+  "industry": "Financial",
+  "stock_type": "RIGHT",
+  "long_name": "NUVEEN MUNICIPAL HIGH -R"
+ },
+ "CYAB": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "CYABRA INC"
+ },
+ "GIPR": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "GENERATION INCOME PROPERTIES"
+ },
+ "AKAN": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "AKANDA CORP"
+ },
+ "POLA": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "POLAR POWER INC"
+ },
+ "HIHO": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "HIGHWAY HOLDINGS LIMITED"
+ },
+ "GP": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "GREENPOWER MOTOR CO INC"
+ },
+ "INLF": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "INLIF LTD-A"
+ },
+ "LABT": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "LAKEWOOD-AMEDEX BIOTHERAPEUT"
+ },
+ "WWB": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "WINDWARD BIO GROUP AG"
+ },
+ "URGN": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "UROGEN PHARMA LTD"
+ },
+ "OR": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "OR ROYALTIES INC"
+ },
+ "DLB": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "DOLBY LABORATORIES INC-CL A"
+ },
+ "BBWI": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "BATH & BODY WORKS INC"
+ },
+ "SOLT": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "2X SOLANA ETF"
+ },
+ "WULX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "TRADR 2X LONG WULF DAILY ETF"
+ },
+ "XXRP": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "TEUCRIUM 2X LONG XRP ETF"
+ },
+ "GSBD": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "GOLDMAN SACHS BDC INC"
+ },
+ "XRP": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "BITWISE XRP ETF"
+ },
+ "PSLV": {
+  "industry": "",
+  "stock_type": "CLOSED-END FUND",
+  "long_name": "SPROTT PHYSICAL SILVER TRUST"
+ },
+ "SIVR": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ABRDN PHYSICAL SILVER SHARES"
+ },
+ "OGS": {
+  "industry": "Utilities",
+  "stock_type": "COMMON",
+  "long_name": "ONE GAS INC"
+ },
+ "HZN": {
+  "industry": "Utilities",
+  "stock_type": "COMMON",
+  "long_name": "BLACK HILLS CORP"
+ },
+ "VYLR": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "VYLOR INC"
+ },
+ "HOMB": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "HOME BANCSHARES INC"
+ },
+ "NSIT": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "INSIGHT ENTERPRISES INC"
+ },
+ "VOGX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "VOGENX INC"
+ },
+ "LVLU": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "LULU'S FASHION LOUNGE HOLDIN"
+ },
+ "FTLF": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "FITLIFE BRANDS INC"
+ },
+ "UEIC": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "UNIVERSAL ELECTRONICS INC"
+ },
+ "RFAI": {
+  "industry": "Diversified",
+  "stock_type": "COMMON",
+  "long_name": "RF ACQUISITION CORP II"
+ },
+ "NDLS": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "NOODLES & CO"
+ },
+ "ATRA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ATARA BIOTHERAPEUTICS INC"
+ },
+ "CUE": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "CUE BIOPHARMA INC"
+ },
+ "GNK": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "GENCO SHIPPING & TRADING LTD"
+ },
+ "AMLX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "AMYLYX PHARMACEUTICALS INC"
+ },
+ "INTW": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GRANITE 2X LONG INTC ETF"
+ },
+ "BMGL": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "BASEL MEDICAL GROUP LTD"
+ },
+ "ACH": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ACCENDRA HEALTH INC"
+ },
+ "XTNT": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "XTANT MEDICAL HOLDINGS INC"
+ },
+ "MTEX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "MANNATECH INC"
+ },
+ "MKDW": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "MKD TECH INC"
+ },
+ "LNZA": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "LANZATECH GLOBAL INC"
+ },
+ "TGHL": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "GROWHUB LTD/THE-CLASS A"
+ },
+ "VMAR": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "VISION MARINE TECHNOLOGIES"
+ },
+ "MITK": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "MITEK SYSTEMS INC"
+ },
+ "ATAT": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "ADR",
+  "long_name": "ATOUR LIFESTYLE HOLDINGS-ADR"
+ },
+ "ZSL": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "PROSHARES ULTRASHORT SILVER"
+ },
+ "REED": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "REED'S INC"
+ },
+ "POAS": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "PHAOS TECHNOLOGY HOLDINGS-A"
+ },
+ "TE": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "T1 ENERGY INC"
+ },
+ "VVVV": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "VVARDIS HOLDING AG-A"
+ },
+ "XTND": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "XTEND AI ROBOTICS INC"
+ },
+ "WCT": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "WELLCHANGE HOLDINGS CO LTD-A"
+ },
+ "LXEO": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "LEXEO THERAPEUTICS INC"
+ },
+ "BNS": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "BANK OF NOVA SCOTIA"
+ },
+ "OMER": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "OMEROS CORP"
+ },
+ "BNDX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANGUARD TOTAL INTL BOND ETF"
+ },
+ "SCHI": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "SCHWAB 5-10 YEAR CORPORATE B"
+ },
+ "USFR": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "WISDOMTREE FLOATING RATE TRE"
+ },
+ "MINT": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "PIMCO ENHANCED SHORT MATURIT"
+ },
+ "JPST": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "JPMORGAN ULTRA-SHORT INCOME"
+ },
+ "JCPB": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "JPMORGAN CORE PLUS BOND ETF"
+ },
+ "VTIP": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANGUARD SHORT-TERM TIPS"
+ },
+ "YFOR": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "YYFORCE INC"
+ },
+ "BAER": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "BRIDGER AEROSPACE GROUP HOLD"
+ },
+ "VIVK": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "VIVAKOR INC"
+ },
+ "RCAT": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "RED CAT HOLDINGS INC"
+ },
+ "CSAI": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "CLOUDASTRUCTURE INC-A"
+ },
+ "HUBC": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "HUB CYBER SECURITY LTD"
+ },
+ "ITOC": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "ITONIC HOLDINGS LTD"
+ },
+ "LAW": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "CS DISCO INC"
+ },
+ "HPAI": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "HELPORT AI LTD"
+ },
+ "LZMH": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "LZ TECHNOLOGY HDS LTD -CL B"
+ },
+ "VERI": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "VERITONE INC"
+ },
+ "ABX": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "ABACUS GLOBAL MANAGEMENT INC"
+ },
+ "PICS": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "PICS NV"
+ },
+ "FUBO": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "FUBOTV INC -CLASS A"
+ },
+ "CRMG": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "LEVERAGE SHARES 2X CRM"
+ },
+ "UNFI": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "UNITED NATURAL FOODS INC"
+ },
+ "RARE": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ULTRAGENYX PHARMACEUTICAL IN"
+ },
+ "GRDN": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "GUARDIAN PHRMCY SERVICES-A"
+ },
+ "HUN": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "HUNTSMAN CORP"
+ },
+ "ALV": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "AUTOLIV INC"
+ },
+ "HTH": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "HILLTOP HOLDINGS INC"
+ },
+ "TEO": {
+  "industry": "Communications",
+  "stock_type": "ADR",
+  "long_name": "TELECOM ARGENTINA SA-SP ADR"
+ },
+ "BA PRA": {
+  "industry": "Industrial",
+  "stock_type": "CONVPREFERRED",
+  "long_name": "BOEING CO DEP SHS REPSTG 1/20TH INT"
+ },
+ "SA": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "SEABRIDGE GOLD INC"
+ },
+ "SATA": {
+  "industry": "Financial",
+  "stock_type": "PREFERRED",
+  "long_name": "STRIVE INC PERP PFD SER A VAR RATE"
+ },
+ "FBP": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "FIRST BANCORP PUERTO RICO"
+ },
+ "BUSE": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "FIRST BUSEY CORP"
+ },
+ "MSTZ": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "T-REX 2X INVERSE MSTR DT ETF"
+ },
+ "PNFP": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "PINNACLE FINANCIAL PARTNERS"
+ },
+ "CNI": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "CANADIAN NATL RAILWAY CO"
+ },
+ "ORCX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DEFINCE D TRGT 2X L ORCL ETF"
+ },
+ "SBSW": {
+  "industry": "Basic Materials",
+  "stock_type": "ADR",
+  "long_name": "SIBANYE-STILLWATER LTD-ADR"
+ },
+ "COPX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GLOBAL X COPPER MINERS ETF"
+ },
+ "SIL": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GLOBAL X SILVER MINERS ETF"
+ },
+ "ASB": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "ASSOCIATED BANC-CORP"
+ },
+ "HEI": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "HEICO CORP"
+ },
+ "AUB": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "ATLANTIC UNION BANKSHARES CO"
+ },
+ "UUUU": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "ENERGY FUELS INC"
+ },
+ "NKTR": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "NEKTAR THERAPEUTICS"
+ },
+ "ALHC": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ALIGNMENT HEALTHCARE INC"
+ },
+ "ONT": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "ONTERRIS INC"
+ },
+ "BVN": {
+  "industry": "Basic Materials",
+  "stock_type": "ADR",
+  "long_name": "CIA DE MINAS BUENAVENTUR-ADR"
+ },
+ "TGB": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "TREKOR METALS LTD"
+ },
+ "ERO": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "ERO COPPER CORP"
+ },
+ "NEXA": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "NEXA RESOURCES SA"
+ },
+ "PHYS": {
+  "industry": "",
+  "stock_type": "CLOSED-END FUND",
+  "long_name": "SPROTT PHYSICAL GOLD TRUST"
+ },
+ "GLDM": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "SPDR GOLD MINISHARES TRUST"
+ },
+ "IAU": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES GOLD TRUST"
+ },
+ "RIME": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "ALGORHYTHM HOLDINGS INC"
+ },
+ "SMTK": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "SMARTKEM INC"
+ },
+ "ARAI": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "ARRIVE AI INC"
+ },
+ "FFR": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "FF EAI ROBOTICS ECOSYSTEM IN"
+ },
+ "EVH": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "EVOLENT HEALTH INC - A"
+ },
+ "BZAI": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "BLAIZE HOLDINGS INC"
+ },
+ "FRGT": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "FREIGHT TECHNOLOGIES INC"
+ },
+ "ITG": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "ITG INC CL A"
+ },
+ "SHOE": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "SHOE STATION GROUP INC"
+ },
+ "TC": {
+  "industry": "Communications",
+  "stock_type": "ADR",
+  "long_name": "TOKEN CAT LTD"
+ },
+ "BIP": {
+  "industry": "Utilities",
+  "stock_type": "LTD PART",
+  "long_name": "BROOKFIELD INFRASTRUCTURE PA"
+ },
+ "KOS": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "KOSMOS ENERGY LTD"
+ },
+ "KOLD": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "PROSHARES ULTRASHORT BLOOMBE"
+ },
+ "SGOL": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ABRDN PHYSICAL GOLD SHARES"
+ },
+ "AAAU": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GOLDMAN SACHS PHYSICAL GOLD"
+ },
+ "IAUM": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES GOLD TRUST MICRO"
+ },
+ "NCT": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "INTERCONT CAYMAN LTD CLASS A"
+ },
+ "FTH": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "FAETH THERAPEUTICS INC"
+ },
+ "CHSN": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "CHANSON INTERNATIONAL HOLD-A"
+ },
+ "TDTH": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "TRIDENT DIGITAL TECH HLDGS-B"
+ },
+ "JMIA": {
+  "industry": "Communications",
+  "stock_type": "ADR",
+  "long_name": "JUMIA TECHNOLOGIES AG-ADR"
+ },
+ "HY": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "HYSTER-YALE INC"
+ },
+ "PRE": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "PRENETICS GLOBAL LTD-CL A"
+ },
+ "FNGR": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "FINGERMOTION INC"
+ },
+ "STEM": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "STEM INC"
+ },
+ "BYAH": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "PARK HA BIOLOGICAL TECH-A"
+ },
+ "CISS": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "C3IS INC"
+ },
+ "ABLE": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "ABLE ENERGY INC"
+ },
+ "ANT": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "ANTHROPIC PBC"
+ },
+ "SLAB": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "SILICON LABORATORIES INC"
+ },
+ "VVV": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "VALVOLINE INC"
+ },
+ "WWD": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "WOODWARD INC"
+ },
+ "ANTH": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ANTHERA PHARMACEUTICALS INC"
+ },
+ "NEAR": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES SH DBA ETF USD INC"
+ },
+ "ISTB": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES CORE 1-5 YEAR USD BO"
+ },
+ "SPMB": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "SS SP PRT MRTG BB IDX ETF-UI"
+ },
+ "SPTS": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "STA ST SP PS TM TR IX ET-USD"
+ },
+ "BTCI": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "NEOS BITCOIN HIGH INCOME ETF"
+ },
+ "ZIM": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "ZIM INTEGRATED SHIPPING SERV"
+ },
+ "ECAT": {
+  "industry": "",
+  "stock_type": "CLOSED-END FUND",
+  "long_name": "BLACKROCK ESG CAP ALL TRM TR"
+ },
+ "ARTY": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES FUTURE AI & TECH ETF"
+ },
+ "BCAT": {
+  "industry": "",
+  "stock_type": "CLOSED-END FUND",
+  "long_name": "BLACKROCK CAPITAL ALLOC TR"
+ },
+ "ROBN": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "T-REX 2X LNG HOD DLY TAR ETF"
+ },
+ "IYW": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES USTECHNOLOGY ETF"
+ },
+ "IWS": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES RUSSELL MID-CAP VALU"
+ },
+ "DGRO": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES CORE DIVIDEND GROWTH"
+ },
+ "AVGX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DEFIANCE DLY TRG 2X LNG AVGO"
+ },
+ "FAZ": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DIREX DLY FIN BEA 3X ETF-USD"
+ },
+ "HACK": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "AMPLIFY CYBERSECURITY ETF"
+ },
+ "DFAC": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DIMENSIONAL US CORE EQUITY 2"
+ },
+ "RDVY": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "FIRST TRUST RISING DIVIDEND"
+ },
+ "DUHP": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DIMENSIONAL US HIGH RELATIVE"
+ },
+ "QUAL": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES MSCI USA QUALITY FAC"
+ },
+ "VFLO": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VICTORYSHARES FREE CASH FLOW"
+ },
+ "BUFR": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "FT VEST LAD BUFFERVETF-USD I"
+ },
+ "DFIV": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DIMENSIONAL INTERNATIONAL VA"
+ },
+ "EFV": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES MSCI EAFE VALUE ETF"
+ },
+ "SPHQ": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "INVESCO S&P 500 QUALITY ETF"
+ },
+ "CGDV": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "CAP GROUP DIVIDEND VALUE"
+ },
+ "CEVA": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "CEVA INC"
+ },
+ "TDAY": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "USA TODAY CO INC"
+ },
+ "LOFF": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DIREXION DLY SPCX BUL 2X ETF"
+ },
+ "SPCU": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DEFI DLY TAR 2X LNG SPCX-USD"
+ },
+ "RY": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "ROYAL BANK OF CANADA"
+ },
+ "MCHI": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES MSCI CHINA ETF"
+ },
+ "AVAH": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "AVEANNA HEALTHCARE HOLDINGS"
+ },
+ "GLL": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "PROSHARES ULTRASHORT GOLD"
+ },
+ "BSCQ": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "INVESCO BULLETSHARES 2026 CB"
+ },
+ "SPAX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "T-RE 2XL SPCX DT ETF-USD INC"
+ },
+ "SPCF": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "PROSHARES ULTRA SPACEX"
+ },
+ "CGMI": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "CAPITAL GROUP MA INCOME ETF"
+ },
+ "HIGH": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "SIMPLIFY ENHANCED INCOME ETF"
+ },
+ "ICHR": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "ICHOR HOLDINGS LTD"
+ },
+ "MRAM": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "EVERSPIN TECHNOLOGIES INC"
+ },
+ "NRGV": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "ENERGY VAULT HOLDINGS INC"
+ },
+ "DCI": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "DONALDSON CO INC"
+ },
+ "VLY": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "VALLEY NATIONAL BANCORP"
+ },
+ "GTES": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "GATES INDUSTRIAL CORP LTD"
+ },
+ "BMO": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "BANK OF MONTREAL"
+ },
+ "FSM": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "FORTUNA MINING CORP"
+ },
+ "PMVP": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "PMV PHARMACEUTICALS INC"
+ },
+ "ACRV": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ACRIVON THERAPEUTICS INC"
+ },
+ "MDAI": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "SPECTRAL AI INC"
+ },
+ "AGCC": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "AGENCIA COMERCIAL SPIRITS LT"
+ },
+ "ALCO": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ALICO INC"
+ },
+ "HIND": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "VYOME HOLDINGS INC"
+ },
+ "PLYX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "POLARYX THERAPEUTICS INC"
+ },
+ "ALTG PRA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "PREFERRED",
+  "long_name": "ALTA EQUIPMENT GROUP"
+ },
+ "MGTX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "MEIRAGTX HOLDINGS PLC"
+ },
+ "PSNL": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "PERSONALIS INC"
+ },
+ "HZO": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "MARINEMAX INC"
+ },
+ "NVDU": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DIREXION DAILY NVDA BULL 2X"
+ },
+ "SMCL": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GRANITESHARES 2X L SMCI ETF"
+ },
+ "VOO": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANGUARD S&P 500 ETF"
+ },
+ "AFIF": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ANFIELD UNIVERSAL FIXED INCO"
+ },
+ "WLK": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "WESTLAKE CORP"
+ },
+ "ITT": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "ITT INC"
+ },
+ "ELVN": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ENLIVEN THERAPEUTICS INC"
+ },
+ "STOK": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "STOKE THERAPEUTICS INC"
+ },
+ "KEEL": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "KEEL INFRASTRUCTURE CORP"
+ },
+ "VONG": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANGUARD RUSSELL 1000 GROWTH"
+ },
+ "VGT": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANGUARD INFO TECH ETF"
+ },
+ "ARKX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ARK SPACE & DEFENSE INNOVATI"
+ },
+ "EMBC": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "EMBECTA CORP"
+ },
+ "HDV": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES CORE HIGH DIVIDEND E"
+ },
+ "ZION": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "ZIONS BANCORP NA"
+ },
+ "INNV": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "INNOVAGE HOLDING CORP"
+ },
+ "BNAI": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "BRAND ENGAGEMENT NETWORK INC"
+ },
+ "GLPI": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "GAMING AND LEISURE PROPERTIE"
+ },
+ "OHI": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "OMEGA HEALTHCARE INVESTORS"
+ },
+ "WPC": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "WP CAREY INC"
+ },
+ "SONN": {
+  "industry": "Utilities",
+  "stock_type": "CONVPREFERRED",
+  "long_name": "SOUTHERN CO CORP UNIT 2026 SER A"
+ },
+ "PCG PRX": {
+  "industry": "Utilities",
+  "stock_type": "CONVPREFERRED",
+  "long_name": "PG&E CORP"
+ },
+ "NEE PRV": {
+  "industry": "Utilities",
+  "stock_type": "CONVPREFERRED",
+  "long_name": "NEXTERA ENERGY INC"
+ },
+ "CMSD": {
+  "industry": "Utilities",
+  "stock_type": "PREFERRED",
+  "long_name": "CMS ENERGY CORP"
+ },
+ "NEE PRW": {
+  "industry": "Utilities",
+  "stock_type": "PREFERRED",
+  "long_name": "NEXTERA ENERGY CAP HLDGS INC GTD JR"
+ },
+ "PPLC": {
+  "industry": "Utilities",
+  "stock_type": "CONVPREFERRED",
+  "long_name": "PPL CORPORATION"
+ },
+ "NEE PRT": {
+  "industry": "Utilities",
+  "stock_type": "CONVPREFERRED",
+  "long_name": "NEXTERA ENERGY INC"
+ },
+ "XELLL": {
+  "industry": "Utilities",
+  "stock_type": "PREFERRED",
+  "long_name": "XCEL ENERGY INC"
+ },
+ "SPYI": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "NEOS S&P 500 HIGH INCOME ETF"
+ },
+ "JEPQ": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "JPM NASDAQ EQUITY PREMIUM"
+ },
+ "AMLP": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ALERIAN MLP ETF"
+ },
+ "USHY": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES BROAD USD HIGH YIELD"
+ },
+ "JEPI": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "JPMORGAN EQUITY PREMIUM INCO"
+ },
+ "CWEN": {
+  "industry": "Utilities",
+  "stock_type": "COMMON",
+  "long_name": "CLEARWAY ENERGY INC-C"
+ },
+ "NOMD": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "NOMAD FOODS LTD"
+ },
+ "IRWD": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "IRONWOOD PHARMACEUTICALS INC"
+ },
+ "ANTD": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DIREXION DLY ANTH BEAR 2 ETF"
+ },
+ "ANDD": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "LEVERAGE SHARES 2X SH ANT"
+ },
+ "VIG": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANGUARD DIVIDEND APPREC ETF"
+ },
+ "HPE PRC": {
+  "industry": "Technology",
+  "stock_type": "CONVPREFERRED",
+  "long_name": "HP ENTERPRISE CO"
+ },
+ "SBLK": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "STAR BULK CARRIERS CORP"
+ },
+ "CRMT": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "AMERICA'S CAR-MART INC"
+ },
+ "GMEX": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "GMEX ROBOTICS CORPORATION"
+ },
+ "ABTS": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "ABITS GROUP INC"
+ },
+ "GLU PRA": {
+  "industry": "Financial",
+  "stock_type": "PREFERRED",
+  "long_name": "GABELLI GLOBAL UTIL & INCOME PREFERRED"
+ },
+ "HDRN": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "HADRON ENERGY INC"
+ },
+ "RAYA": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "ERAYAK POWER SOLUTION GRP-A"
+ },
+ "CWDT": {
+  "industry": "",
+  "stock_type": "COMMON",
+  "long_name": "BEACON TOPCO INC"
+ },
+ "CGTL": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "CREATIVE GLOBAL TECHNOLOGY-A"
+ },
+ "NRDS": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "NERDWALLET INC-CL A"
+ },
+ "STC": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "STEWART INFORMATION SERVICES"
+ },
+ "WD": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "WALKER & DUNLOP INC"
+ },
+ "BBT": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "BEACON FINANCIAL CORP"
+ },
+ "VHT": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANGUARD HEALTH CARE ETF"
+ },
+ "WIT": {
+  "industry": "Technology",
+  "stock_type": "ADR",
+  "long_name": "WIPRO LTD-ADR"
+ },
+ "JAN": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "JANUS LIVING INC CL-A-1"
+ },
+ "AHR": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "AMERICAN HEALTHCARE REIT INC"
+ },
+ "APUS": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "APIMEDS PHARMACEUTICALS US I"
+ },
+ "POWW": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "OUTDOOR HOLDING CO"
+ },
+ "DNTH": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "DIANTHUS THERAPEUTICS INC"
+ },
+ "VSNT": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "VERSANT MEDIA GROUP INC"
+ },
+ "KARD": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "KARDIGAN INC"
+ },
+ "RXST": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "RXSIGHT INC"
+ },
+ "PROV": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "PROVIDENT FINANCIAL HLDGS"
+ },
+ "OPTX": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "SYNTEC OPTICS HOLDINGS INC"
+ },
+ "IMTX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "IMMATICS NV"
+ },
+ "PBLS": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "PARABILIS MEDICINES INC"
+ },
+ "IRON": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "DISC MEDICINE INC"
+ },
+ "ANTO": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DIREXION DLY ANTH BULL 2 ETF"
+ },
+ "LABD": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DIRE DLY SP BT BE 3X ETF-USD"
+ },
+ "ANUU": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "LEVERAGE SHARES 2X ANT ETF"
+ },
+ "AD": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "ARRAY DIGITAL INFRASTRUCTURE"
+ },
+ "SSMR": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "SUNSHINE SILVER MINING & REF"
+ },
+ "ETD": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ETHAN ALLEN INTERIORS INC"
+ },
+ "BLND": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "BLEND LABS INC-A"
+ },
+ "SVCO": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "SILVACO GROUP INC"
+ },
+ "MOBX": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "MOBIX LABS INC"
+ },
+ "DAR": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "DARLING INGREDIENTS INC"
+ },
+ "CFFN": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "CAPITOL FEDERAL FINANCIAL IN"
+ },
+ "JAGX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "JAGUAR HEALTH INC"
+ },
+ "CGEM": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "CULLINAN THERAPEUTICS INC"
+ },
+ "ETRA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ELECTRA THERAPEUTICS INC"
+ },
+ "BBAR": {
+  "industry": "Financial",
+  "stock_type": "ADR",
+  "long_name": "BBVA ARGENTINA SA-ADR"
+ },
+ "DYN": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "DYNE THERAPEUTICS INC"
+ },
+ "AVT": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "AVNET INC"
+ },
+ "BKSY": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "BLACKSKY TECHNOLOGY INC"
+ },
+ "AMBQ": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "AMBIQ MICRO INC"
+ },
+ "AIP": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "ARTERIS INC"
+ },
+ "MOO": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANECK AGRIBUSINESS ETF"
+ },
+ "SR": {
+  "industry": "Utilities",
+  "stock_type": "COMMON",
+  "long_name": "SPIRE INC"
+ },
+ "CBSH": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "COMMERCE BANCSHARES INC"
+ },
+ "POST": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "POST HOLDINGS INC"
+ },
+ "EGAN": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "EGAIN CORP"
+ },
+ "CARL": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "CARLSMED INC"
+ },
+ "CHAD": {
+  "industry": "Technology",
+  "stock_type": "PREFERRED",
+  "long_name": "DEFI DEVELOPMENT CORP"
+ },
+ "DDI": {
+  "industry": "Technology",
+  "stock_type": "ADR",
+  "long_name": "DOUBLEDOWN INTERACTIVE -ADR"
+ },
+ "IBEX": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "IBEX LTD"
+ },
+ "PHAR": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "ADR",
+  "long_name": "PHARMING GROUP NV - ADR"
+ },
+ "WHLRD": {
+  "industry": "Financial",
+  "stock_type": "CONVPREFERRED",
+  "long_name": "WHEELER REIT INC"
+ },
+ "SSBI": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "SUMMIT STATE BANK"
+ },
+ "WFCF": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "WHERE FOOD COMES FROM INC"
+ },
+ "FGC": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "FG COMMUNITIES HOLDINGS INC"
+ },
+ "TAP A": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "MOLSON COORS BEVERAGE CO - A"
+ },
+ "YDES": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "YD BIO LTD"
+ },
+ "CSTL": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "CASTLE BIOSCIENCES INC"
+ },
+ "NFEGP": {
+  "industry": "Energy",
+  "stock_type": "CONVPREFERRED",
+  "long_name": "NEW FORTRESS ENERGY INC"
+ },
+ "RACC": {
+  "industry": "Diversified",
+  "stock_type": "COMMON",
+  "long_name": "RESEARCH ALLIANCE CORP CL A"
+ },
+ "SF PRD": {
+  "industry": "Financial",
+  "stock_type": "PREFERRED",
+  "long_name": "STIFEL FINANCIAL CORP"
+ },
+ "LBTYB": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "LIBERTY GLOBAL LTD-B"
+ },
+ "VHI": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "VALHI INC"
+ },
+ "CLDX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "CELLDEX THERAPEUTICS INC"
+ },
+ "SIFY": {
+  "industry": "Technology",
+  "stock_type": "ADR",
+  "long_name": "SIFY TECHNOLOGIES-SPON ADR"
+ },
+ "VERA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "VERA THERAPEUTICS INC"
+ },
+ "OCFC": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "OCEANFIRST FINANCIAL CORP"
+ },
+ "FLR": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "FLUOR CORP"
+ },
+ "ARCO": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ARCOS DORADOS HOLDINGS INC-A"
+ },
+ "HTLD": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "HEARTLAND EXPRESS INC"
+ },
+ "PAAA": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "PGIM AAA CLO ETF"
+ },
+ "FBTC": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "FIDELITY WISE ORIGIN BITCOIN"
+ },
+ "WTI": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "W&T OFFSHORE INC"
+ },
+ "GTN": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "GRAY MEDIA INC"
+ },
+ "SPRC": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "SCISPARC LTD"
+ },
+ "SIDU": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "SIDUS SPACE INC-CL A"
+ },
+ "SNDG": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "LEVERAGE SHARES 2X SNDK"
+ },
+ "XLAB": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "EXASCALE LABS HOLDINGS INC"
+ },
+ "GOVX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "GEOVAX LABS INC"
+ },
+ "ALGS": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ALIGOS THERAPEUTICS INC"
+ },
+ "BENF": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "BENEFICIENT - CLASS A"
+ },
+ "COHH": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "LEVERAGE SHARES 2X COHR"
+ },
+ "LNC": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "LINCOLN NATIONAL CORP"
+ },
+ "COLL": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "COLLEGIUM PHARMACEUTICAL INC"
+ },
+ "ARVN": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ARVINAS INC"
+ },
+ "ESI": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "ELEMENT SOLUTIONS INC"
+ },
+ "EMN": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "EASTMAN CHEMICAL CO"
+ },
+ "FHN": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "FIRST HORIZON CORP"
+ },
+ "VCTR": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "VICTORY CAPITAL HOLDING - A"
+ },
+ "BTCZ": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "T-REX 2X INVERSE BITCOIN DLY"
+ },
+ "ALLY": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "ALLY FINANCIAL INC"
+ },
+ "ARKQ": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ARK AUTONOMOUS TECH & ROBOT"
+ },
+ "BITI": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "PROSHARES SHORT BITC ETF-USD"
+ },
+ "YANG": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DIR DLY FT CHI BE 3X ETF-USD"
+ },
+ "HGER": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "HARBOR COMMODITY ALL WEATHER"
+ },
+ "PWZ": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "INVESCO CALIFORNIA AMT-FREE"
+ },
+ "TSLR": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GRANITESH 2X LNG TSLA ETF"
+ },
+ "EMXC": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES MSCI EMR MRK EX CHNA"
+ },
+ "SLGL": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "SOL-GEL TECHNOLOGIES LTD"
+ },
+ "CBIO": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "CRESCENT BIOPHARMA INC"
+ },
+ "QSPC": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "QUANTUM SPACE INC CL A-1"
+ },
+ "WQEY": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "WISEQEY CORP"
+ },
+ "ARQQ": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "ARQIT QUANTUM INC"
+ },
+ "TANH": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "TANTECH HOLDINGS LTD-A"
+ },
+ "BOLT": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "BOLT BIOTHERAPEUTICS INC"
+ },
+ "RDWR": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "RADWARE LTD"
+ },
+ "BOIL": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "PROSHARES ULTRA BLOOMBERG NA"
+ },
+ "LW": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "LAMB WESTON HOLDINGS INC"
+ },
+ "OPLN": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "OPENLANE INC"
+ },
+ "LAES": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "SEALSQ CORP"
+ },
+ "TP": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "TICKETPLUS LTD"
+ },
+ "EGHT": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "8X8 INC"
+ },
+ "NUAI": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "NEW ERA ENERGY & DIGITAL INC"
+ },
+ "SKHU": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "PROSHARES ULTRA SK HYNIX"
+ },
+ "KSTR": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "KRANESHARES CH TECH SEM STAR"
+ },
+ "RYN": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "RAYONIER INC"
+ },
+ "FLXR": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "TCW FLEXIBLE INCOME ETF"
+ },
+ "IBDV": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES IBONDS DEC 2030 CORP"
+ },
+ "SPDN": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DIR DLY SP 500 BR 1X ETF-USI"
+ },
+ "SHYM": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES SHORT DURATION HIGH"
+ },
+ "CTRE": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "CARETRUST REIT INC"
+ },
+ "IBTK": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES IBONDS DEC 2030 TREA"
+ },
+ "IVT": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "INVENTRUST PROPERTIES CORP"
+ },
+ "FMB": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "FIRST TRUST MANAGED MUNICIPA"
+ },
+ "UTHR": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "UNITED THERAPEUTICS CORP"
+ },
+ "CRCD": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "T-REX 2X INV CRCL DA TAR ETF"
+ },
+ "CMCT": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "CREATIVE MEDIA & COMMUNITY T"
+ },
+ "NXE": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "NEXGEN ENERGY LTD"
+ },
+ "SCHD": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "SCHWAB US DVD EQUITY ETF"
+ },
+ "CCTG": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "CCSC TECHNOLOGY INTERNATIONA"
+ },
+ "XRN": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "CHIRON REAL ESTATE INC"
+ },
+ "CCG": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "CHECHE GROUP INC"
+ },
+ "ABR PRE": {
+  "industry": "Financial",
+  "stock_type": "PREFERRED",
+  "long_name": "ARBOR RLTY TR INC PFD SER E (MD)"
+ },
+ "ABR PRD": {
+  "industry": "Financial",
+  "stock_type": "PREFERRED",
+  "long_name": "ARBOR REALTY TRUST INC"
+ },
+ "DGICB": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "DONEGAL GROUP INC-B"
+ },
+ "MHLA": {
+  "industry": "Financial",
+  "stock_type": "PREFERRED",
+  "long_name": "MAIDEN HOLDINGS LTD"
+ },
+ "AGBK": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "AGI INC-CL A"
+ },
+ "RAND": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "RAND CAPITAL CORP"
+ },
+ "RMTX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "REMIX THERAPEUTICS INC"
+ },
+ "BLSM": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "BLOSSOMHILL THERAPEUTICS INC"
+ },
+ "TTDU": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "T-REX 2XL TTD DAILY TAR ETF"
+ },
+ "NETG": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "LEVERAGE SHARES 2X NET"
+ },
+ "BOTT": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "THEMES HUMANOID ROBOTICS ETF"
+ },
+ "CROB": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DEFIANCE CHINA ROBOTICS ETF"
+ },
+ "JLHL": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "JULONG HOLDING LTD"
+ },
+ "STXL": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DEFNC DLY TGT 2X LNG STX ETF"
+ },
+ "HYNX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "T-REX 2X LNG SKHY DT ETF"
+ },
+ "KRWX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "CORGI SOUTH KOREA 2X DLY"
+ },
+ "STXX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "TRADR 2X LONG STX DAILY ETF"
+ },
+ "SK": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "CORGI SK HYNIX 2X DAILY ETF"
+ },
+ "RAML": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "LEVERAGE SHARES 2X MEMORY"
+ },
+ "TAWN": {
+  "industry": "",
+  "stock_type": "ETN",
+  "long_name": "MICROSECTORS 3X LNG TIWN ETN"
+ },
+ "DBVT": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "ADR",
+  "long_name": "DBV TECHNOLOGIES SA-SPON ADR"
+ },
+ "BNMC": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "CORGI BMNR 2X DAILY ETF"
+ },
+ "SKHQ": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "LEVERAGE SHARS 2X SHORT SKHY"
+ },
+ "TPEI": {
+  "industry": "",
+  "stock_type": "ETN",
+  "long_name": "MS -3X SHRT TAIWAN ETNS"
+ },
+ "RAMZ": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "T-REX 2X INVRSE DD TRGET ETF"
+ },
+ "MPU": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "MEGA MATRIX INC"
+ },
+ "BGM": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "BGM GROUP LTD"
+ },
+ "CABZ": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "RNDHLL RBTXI AUTOVHCLS&TECH"
+ },
+ "TAJX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "CORGI INDIA 2X DAILY"
+ },
+ "NFE": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "NEW FORTRESS ENERGY INC"
+ },
+ "CASY": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "CASEY'S GENERAL STORES INC"
+ },
+ "QS": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "QUANTUMSCAPE CORP"
+ },
+ "PEN": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "PENUMBRA INC"
+ },
+ "FFIN": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "FIRST FINL BANKSHARES INC"
+ },
+ "HCAI": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "HUACHEN AI PARKING MANAGEM-A"
+ },
+ "CABO": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "CABLE ONE INC"
+ },
+ "BRAI": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "BRAIIN LTD"
+ },
+ "VESI": {
+  "industry": "Diversified",
+  "stock_type": "COMMON",
+  "long_name": "VESICOR THERAPEUTICS HOLDINGS"
+ },
+ "MNDR": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "MOBILE-HEALTH NETWORK SOLUTI"
+ },
+ "NIPG": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "ADR",
+  "long_name": "NIP GROUP INC"
+ },
+ "AIL": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GRANITE 2X LONG ANT ETF"
+ },
+ "ANTT": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "TRADR 2X LNG ANTHRPC DLY ETF"
+ },
+ "MBX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "MBX BIOSCIENCES INC"
+ },
+ "PTGX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "PROTAGONIST THERAPEUTICS INC"
+ },
+ "GGLL": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DIREXION DAILY GOOGL BULL 2X"
+ },
+ "ARKW": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ARK NEXT GENERATION TECHNOLO"
+ },
+ "ARKF": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ARK BLOCKCHAIN & FINTECH INN"
+ },
+ "RIBBU": {
+  "industry": "Diversified",
+  "stock_type": "UNIT",
+  "long_name": "RIBBON ACQUISITION CORP"
+ },
+ "CODI": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "COMPASS DIVERSIFIED HOLDINGS"
+ },
+ "LCLN": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "LINCOLN INTERNATIONAL INC"
+ },
+ "ACEL": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ACCEL ENTERTAINMENT INC"
+ },
+ "MNTN": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "MNTN INC-A"
+ },
+ "KRSA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "KORSANA BIOSCIENCES INC"
+ },
+ "TNL": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "TRAVEL + LEISURE CO"
+ },
+ "NVAX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "NOVAVAX INC"
+ },
+ "ONB": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "OLD NATIONAL BANCORP"
+ },
+ "SNX": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "TD SYNNEX CORP"
+ },
+ "ZCSH": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "THE ZCASH ETF"
+ },
+ "TFPM": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "TRIPLE FLAG PRECIOUS MET"
+ },
+ "GRFS": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "ADR",
+  "long_name": "GRIFOLS SA-ADR"
+ },
+ "PRAX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "PRAXIS PRECISION MEDICINES I"
+ },
+ "BEG": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "LEVERAGE SHARES 2X BEG"
+ },
+ "CRCA": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "PROSHARES ULTRA CRCL"
+ },
+ "VSTS": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "VESTIS CORP"
+ },
+ "ANGL": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANECK FALLEN ANGEL HIGH YLD"
+ },
+ "NAC": {
+  "industry": "",
+  "stock_type": "CLOSED-END FUND",
+  "long_name": "NUVEEN CA QLTY MUNI INC"
+ },
+ "FBRT": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "FRANKLIN BSP REALTY TRUST IN"
+ },
+ "AGQ": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "PROSHARES ULTRA SILVER"
+ },
+ "GPIQ": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GS NASDAQ-100 PR INC ETF-USD"
+ },
+ "TECS": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DIREXION DL TECH BR3X ETF-UI"
+ },
+ "RRR": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "RED ROCK RESORTS INC-CLASS A"
+ },
+ "PFSI": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "PENNYMAC FINANCIAL SERVICES"
+ },
+ "SRTA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "STRATA CRITICAL MEDICAL INC"
+ },
+ "OPCH": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "OPTION CARE HEALTH INC"
+ },
+ "TGL": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "TREASURE GLOBAL INC"
+ },
+ "JEM": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "707 CAYMAN HOLDINGS LTD"
+ },
+ "BIAF": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "BIOAFFINITY TECHNOLOGIES INC"
+ },
+ "GLAS": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "GLASS HOUSE BRANDS INC"
+ },
+ "CBRX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "TRADR 2X LONG CBRS ETF"
+ },
+ "CBRG": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "LEVERAGE SHARES 2X CBRS"
+ },
+ "TPST": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "TEMPEST THERAPEUTICS INC"
+ },
+ "EWAVR": {
+  "industry": "Diversified",
+  "stock_type": "RIGHT",
+  "long_name": "EAST WEST AVE ACQUIS- RIGHTS"
+ },
+ "TDIC": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "DREAMLAND LTD-A"
+ },
+ "AMBR": {
+  "industry": "Financial",
+  "stock_type": "ADR",
+  "long_name": "AMBER INTERNATIONAL HOLDING"
+ },
+ "SRFM": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "SURF AIR MOBILITY INC"
+ },
+ "OAK PRA": {
+  "industry": "Financial",
+  "stock_type": "PREFERRED",
+  "long_name": "OAKTREE CAPITAL GRP LLC"
+ },
+ "MFA PRC": {
+  "industry": "Financial",
+  "stock_type": "PREFERRED",
+  "long_name": "MFA FINANCIAL INC"
+ },
+ "CIM PRC": {
+  "industry": "Financial",
+  "stock_type": "PREFERRED",
+  "long_name": "CHIMERA INVESTMENT CORP"
+ },
+ "RCD": {
+  "industry": "Financial",
+  "stock_type": "PREFERRED",
+  "long_name": "READY CAPITAL CORP"
+ },
+ "CFR PRB": {
+  "industry": "Financial",
+  "stock_type": "PREFERRED",
+  "long_name": "CULLEN/FROST BANKERS INC"
+ },
+ "PFLA": {
+  "industry": "Financial",
+  "stock_type": "PREFERRED",
+  "long_name": "PENNANTPARK FLOATING RAT"
+ },
+ "CIM PRB": {
+  "industry": "Financial",
+  "stock_type": "PREFERRED",
+  "long_name": "CIM 8 PERP PD"
+ },
+ "CIM PRD": {
+  "industry": "Financial",
+  "stock_type": "PREFERRED",
+  "long_name": "CHIMERA INVESTMENT CORP"
+ },
+ "BHFAL": {
+  "industry": "Financial",
+  "stock_type": "PREFERRED",
+  "long_name": "BRIGHTHOUSE FINANCIAL INC"
+ },
+ "PLTZ": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DEFIANCE DAILY TARGET 2X ETF"
+ },
+ "OILK": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "PROS K-1 FREE CR OIL ETF-USD"
+ },
+ "QRMI": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GLOBAL X NASDAQ 100 RISK MAN"
+ },
+ "DYLG": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GLOBAL X DOW 30 CC & GR"
+ },
+ "BEGS": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "RRVW 2X BLL CRYPT&PRC MTLS"
+ },
+ "ZVOL": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VOLATILITY PRM PL ETF-INVUSD"
+ },
+ "SLVO": {
+  "industry": "",
+  "stock_type": "ETN",
+  "long_name": "UBS AG ETRACS SL SH CO C ETN"
+ },
+ "HOOG": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "LEVERAGE SHARES 2X HOOD"
+ },
+ "EGGY": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "NESTYELD DYN INC ETF USD INC"
+ },
+ "FBND": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "FIDELITY TOTAL BOND ETF"
+ },
+ "ATR": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "APTARGROUP INC"
+ },
+ "PRGS": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "PROGRESS SOFTWARE CORP"
+ },
+ "DBI": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "DESIGNER BRANDS INC-CLASS A"
+ },
+ "REF": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "REFORMATION INC"
+ },
+ "FVRR": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "FIVERR INTERNATIONAL LTD"
+ },
+ "MAMA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "MAMA'S CREATIONS INC"
+ },
+ "AMRC": {
+  "industry": "Utilities",
+  "stock_type": "COMMON",
+  "long_name": "AMERESCO INC-CL A"
+ },
+ "DRUG": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "BRIGHT MINDS BIOSCIENCES INC"
+ },
+ "WSTNU.OLD": {
+  "industry": "Diversified",
+  "stock_type": "UNIT",
+  "long_name": "WESTIN ACQUISITION CORP"
+ },
+ "BEC": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "CORGI BE 2X DAILY ETF"
+ },
+ "GPATU": {
+  "industry": "Diversified",
+  "stock_type": "UNIT",
+  "long_name": "GP-ACT III ACQUISITION CORP"
+ },
+ "QLEP": {
+  "industry": "Diversified",
+  "stock_type": "COMMON",
+  "long_name": "QUANTUM LEAP ACQUI COR-CL A"
+ },
+ "SDC": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "KICK SPACE DC & IS INDEX ETF"
+ },
+ "YASX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "YORKVILLE AMERI SPC INDX ETF"
+ },
+ "ANTC": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DEFIANCE 2X ANT LONG DLY ETF"
+ },
+ "PEB PRE": {
+  "industry": "Financial",
+  "stock_type": "PREFERRED",
+  "long_name": "LASALLE HOTEL PROPERTIES"
+ },
+ "SHLA": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GLOBAL X ASIA DEF TECH ETF"
+ },
+ "YANT": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "YIELDMAX ANT OPTN IS ETF"
+ },
+ "CLAU": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "T-REX 2X LG ANTH DLY TRG ETF"
+ },
+ "ATHX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "2X ANTHROPIC ETF"
+ },
+ "ANSS": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "LEVERAGE SHARE 1X SH ANT ETF"
+ },
+ "EMLC": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANECK JPM EM LOCAL CURR BND"
+ },
+ "SRLN": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "SS BLACKSTONE SR LOAN ETF"
+ },
+ "FEZ": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "STATE STREET SPDR EURO STOXX"
+ },
+ "ELS": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "EQUITY LIFESTYLE PROPERTIES"
+ },
+ "IWD": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES RUSSELL 1000 VALUE E"
+ },
+ "EWC": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES MSCI CANADA ETF"
+ },
+ "PDBC": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "INVESCO OPTIMUM YIELD DIVERS"
+ },
+ "SPHD": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "INVESCO S&P 500 HIGH DIVIDEN"
+ },
+ "YQ": {
+  "industry": "Technology",
+  "stock_type": "ADR",
+  "long_name": "17 EDUCATION & TECHNOLOGY GR"
+ },
+ "NGL PRC": {
+  "industry": "Energy",
+  "stock_type": "PREFERRED",
+  "long_name": "NGL ENERGY PARTNERS LP"
+ },
+ "LB": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "LANDBRIDGE CORP"
+ },
+ "EP PRC": {
+  "industry": "Energy",
+  "stock_type": "CONVPREFERRED",
+  "long_name": "EL PASO ENR CP TSTI 4.75 TCPR"
+ },
+ "ET PRI": {
+  "industry": "Energy",
+  "stock_type": "PREFERRED",
+  "long_name": "ENERGY TRANSFER LP"
+ },
+ "METCZ": {
+  "industry": "Energy",
+  "stock_type": "PREFERRED",
+  "long_name": "RAMACO RESOURCES INC"
+ },
+ "NGL PRB": {
+  "industry": "Energy",
+  "stock_type": "PREFERRED",
+  "long_name": "NGL 9 PERP PFD"
+ },
+ "PFLT": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "PENNANTPARK FLOATING RATE CA"
+ },
+ "OFIX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ORTHOFIX MEDICAL INC"
+ },
+ "RDNT": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "RADNET INC"
+ },
+ "WSO": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "WATSCO INC"
+ },
+ "BPOP": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "POPULAR INC"
+ },
+ "GBCI": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "GLACIER BANCORP INC"
+ },
+ "CAL": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "CALERES INC"
+ },
+ "ASUR": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "ASURE SOFTWARE INC"
+ },
+ "EOLS": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "EVOLUS INC"
+ },
+ "KN": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "KNOWLES CORP"
+ },
+ "AMN": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "AMN HEALTHCARE SERVICES INC"
+ },
+ "MOVE": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "CORVEX INC"
+ },
+ "DTCX": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "DATACENTREX INC"
+ },
+ "TEAD": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "TEADS HOLDING CO"
+ },
+ "BRAG": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "BRAGG GAMING GROUP INC"
+ },
+ "KLTR": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "KALTURA INC"
+ },
+ "CNDT": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "CONDUENT INC"
+ },
+ "EMB": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES J.P. MORGAN USD EMERGI"
+ },
+ "AUPH": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "AURINIA PHARMACEUTICALS INC"
+ },
+ "XNDU": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "XANADU QUANTUM TECH-CL B"
+ },
+ "GEMI": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "GEMINI SPACE STATION INC-A"
+ },
+ "VUZI": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "VUZIX CORP"
+ },
+ "PCG PRG": {
+  "industry": "Utilities",
+  "stock_type": "PREFERRED",
+  "long_name": "PACIFIC GAS & ELEC CO: PCG PRG"
+ },
+ "SCE PRL": {
+  "industry": "Utilities",
+  "stock_type": "PREFERRED",
+  "long_name": "SCE TRUST VI"
+ },
+ "ONEN": {
+  "industry": "Utilities",
+  "stock_type": "COMMON",
+  "long_name": "ONE NUCLEAR ENERGY INC"
+ },
+ "SCE PRG": {
+  "industry": "Utilities",
+  "stock_type": "PREFERRED",
+  "long_name": "SCE TRUST II"
+ },
+ "BEPH": {
+  "industry": "Utilities",
+  "stock_type": "PREFERRED",
+  "long_name": "BROOKFIELD BRP HOLDINGS"
+ },
+ "SRJN": {
+  "industry": "Utilities",
+  "stock_type": "PREFERRED",
+  "long_name": "SPIRE INC"
+ },
+ "GPJA": {
+  "industry": "Utilities",
+  "stock_type": "PREFERRED",
+  "long_name": "SO 5 10/01/77 PFD"
+ },
+ "SCE PRM": {
+  "industry": "Utilities",
+  "stock_type": "PREFERRED",
+  "long_name": "SCE TRUST VII"
+ },
+ "VTS": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "VITESSE ENERGY INC"
+ },
+ "SCLX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "SCILEX HOLDING CO"
+ },
+ "YOUL": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "ADR",
+  "long_name": "YOULIFE GROUP INC -ADR"
+ },
+ "LOOP": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "LOOP INDUSTRIES INC"
+ },
+ "CXM": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "SPRINKLR INC-A"
+ },
+ "BLCO": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "BAUSCH + LOMB CORP"
+ },
+ "XMAX": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "XMAX INC"
+ },
+ "HQY": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "HEALTHEQUITY INC"
+ },
+ "VNLA": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "JANUS HENDERSON SHORT DURATI"
+ },
+ "TPC": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "TUTOR PERINI CORP"
+ },
+ "DUKU": {
+  "industry": "Utilities",
+  "stock_type": "CONVPREFERRED",
+  "long_name": "DUKE ENERGY CORP NEW CORPORATE UNIT"
+ },
+ "TAOP": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "TAOPING INC"
+ },
+ "RYET": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "RUANYUN EDAI TECHNOLOGY INC"
+ },
+ "AMST": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "AMESITE INC"
+ },
+ "BTQ": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "BTQ TECHNOLOGIES CORP"
+ },
+ "YAAS": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "YOUXIN TECHNOLOGY LTD-CL A"
+ },
+ "AGMH": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "AGM GROUP HOLDINGS INC-A"
+ },
+ "VC": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "VISTEON CORP"
+ },
+ "RAPP": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "RAPPORT THERAPEUTICS INC"
+ },
+ "NP": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "NEPTUNE INSURANCE HOLDI-CL A"
+ },
+ "OLED": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "UNIVERSAL DISPLAY CORP"
+ },
+ "NLST": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "NETLIST INC"
+ },
+ "INVA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "INNOVIVA INC"
+ },
+ "GPRK": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "GEOPARK LTD"
+ },
+ "LUMN": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "LUMEN TECHNOLOGIES INC"
+ },
+ "LZB": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "LA-Z-BOY INC"
+ },
+ "GNE": {
+  "industry": "Utilities",
+  "stock_type": "COMMON",
+  "long_name": "GENIE ENERGY LTD-B"
+ },
+ "GT": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "GOODYEAR TIRE & RUBBER CO"
+ },
+ "ARW": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "ARROW ELECTRONICS INC"
+ },
+ "FMX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "ADR",
+  "long_name": "FOMENTO ECONOMICO MEX-SP ADR"
+ },
+ "INN": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "SUMMIT HOTEL PROPERTIES INC"
+ },
+ "NMZ": {
+  "industry": "",
+  "stock_type": "CLOSED-END FUND",
+  "long_name": "NUVEEN MUNI HI INC OPPORT"
+ },
+ "BEPJ": {
+  "industry": "Utilities",
+  "stock_type": "PREFERRED",
+  "long_name": "BROOKFIELD BRP HOLDINGS CANADA INC"
+ },
+ "EZGO": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "EZGO TECHNOLOGIES LTD"
+ },
+ "VGAS": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "VERDE CLEAN FUELS INC"
+ },
+ "TWG": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "TOP WEALTH GROUP HLDNG LTD-A"
+ },
+ "FVNNR": {
+  "industry": "Diversified",
+  "stock_type": "RIGHT",
+  "long_name": "FUTURE VISION II ACQUISI-RTS"
+ },
+ "AIXI": {
+  "industry": "Technology",
+  "stock_type": "ADR",
+  "long_name": "XIAO I CORP"
+ },
+ "TGEN": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "TECOGEN INC/WALTHAM MA"
+ },
+ "ZNB": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "ZETA NETWORK GROUP"
+ },
+ "CIRC": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "CIRCLE8 GROUP INC"
+ },
+ "NCTY": {
+  "industry": "Technology",
+  "stock_type": "ADR",
+  "long_name": "THE9 LTD-ADR"
+ },
+ "IYF": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES U.S. FINANCIALS ETF"
+ },
+ "ALMR": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ALAMAR BIOSCIENCES INC"
+ },
+ "DVY": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES SELECT DIVIDEND ETF"
+ },
+ "IONL": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GRANITE 2X LONG IONQ ETF"
+ },
+ "SBGI": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "SINCLAIR INC"
+ },
+ "ANTU": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "PROSHARES ULTRA ANTHROPIC"
+ },
+ "WHD": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "CACTUS INC - A"
+ },
+ "ZBIO": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ZENAS BIOPHARMA INC"
+ },
+ "DIN": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "DINE BRANDS GLOBAL INC"
+ },
+ "OSBC": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "OLD SECOND BANCORP INC"
+ },
+ "VUG": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANGUARD MRNGSTAR GR ETF-SUI"
+ },
+ "NUVB": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "NUVATION BIO INC"
+ },
+ "PACB": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "PACIFIC BIOSCIENCES OF CALIF"
+ },
+ "CLVT": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "CLARIVATE PLC"
+ },
+ "SANA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "SANA BIOTECHNOLOGY INC"
+ },
+ "BITX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "2X BITCOIN ETF"
+ },
+ "BITU": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "PROSHARES ULTRA BITCOIN ETF"
+ },
+ "BITB": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "BITWISE BITCOIN ETF"
+ },
+ "BTC": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GRAYSCALE BITCOIN MINI ETF"
+ },
+ "ARKB": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ARK 21SHARES BITCOIN ETF"
+ },
+ "GBTC": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GRAYSCALE BITCOIN TRUST ETF"
+ },
+ "IVV": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES CORE S&P 500 ETF"
+ },
+ "HRMY": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "HARMONY BIOSCIENCES HOLDINGS"
+ },
+ "PZA": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "INVESCO NATIONAL AMT-FREE MU"
+ },
+ "BUG": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GLOBAL X CYBERSECURITY ETF"
+ },
+ "BPRE": {
+  "industry": "",
+  "stock_type": "CLOSED-END FUND",
+  "long_name": "BLUEROCK PRIVATE REAL ESTATE"
+ },
+ "BLBD": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "BLUE BIRD CORP"
+ },
+ "AAOX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "TRADR 2X LONG AAOI DAILY ETF"
+ },
+ "PSQL": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "PASQAL HOLDING SA"
+ },
+ "NHP": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "NATIONAL HEALTHCARE PROPERTI"
+ },
+ "BANC": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "BANC OF CALIFORNIA INC"
+ },
+ "BCSF": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "BAIN CAPITAL SPECIALTY FINAN"
+ },
+ "WERN": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "WERNER ENTERPRISES INC"
+ },
+ "ARGX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "ADR",
+  "long_name": "ARGENX SE - ADR"
+ },
+ "RBC": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "RBC BEARINGS INC"
+ },
+ "HEI A": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "HEICO CORP-CLASS A"
+ },
+ "CR": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "CRANE CO"
+ },
+ "VRP": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "INVESCO VARIABLE RATE PREFER"
+ },
+ "VTES": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANGUARD SH TERM TAX-EX BOND"
+ },
+ "TDTT": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "NT IBOXX 3Y DUR TIPS ETF"
+ },
+ "QXL": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "QUANTUM X LABS INC"
+ },
+ "INV": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "INNVENTURE INC"
+ },
+ "FGL": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "FOUNDER GROUP LTD-A"
+ },
+ "AUID": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "AUTHID INC"
+ },
+ "LICN": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "LICHEN INTERNATIONAL LTD"
+ },
+ "AGXI": {
+  "industry": "Diversified",
+  "stock_type": "COMMON",
+  "long_name": "ATHENA TECHNOLOGY ACQUISIT-A"
+ },
+ "LINK": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "INTERLINK ELECTRONICS INC"
+ },
+ "MVST": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "MICROVAST HOLDINGS INC"
+ },
+ "QCLS": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "Q/C TECHNOLOGIES INC"
+ },
+ "LPL": {
+  "industry": "Industrial",
+  "stock_type": "ADR",
+  "long_name": "LG DISPLAY CO LTD-ADR"
+ },
+ "RLX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "ADR",
+  "long_name": "RLX TECHNOLOGY INC-ADR"
+ },
+ "BORR": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "BORR DRILLING LTD"
+ },
+ "ANTZ": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "TRADR 2X SHORT ANTHR DLY ETF"
+ },
+ "WTGUR": {
+  "industry": "Diversified",
+  "stock_type": "RIGHT",
+  "long_name": "WINTERGREEN ACQUISITION-RT"
+ },
+ "GIXI": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "GIX INTERNET LTD"
+ },
+ "ALEC": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ALECTOR INC"
+ },
+ "LXRX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "LEXICON PHARMACEUTICALS INC"
+ },
+ "EDIT": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "EDITAS MEDICINE INC"
+ },
+ "VRRM": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "VERRA MOBILITY CORP"
+ },
+ "AQST": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "AQUESTIVE THERAPEUTICS INC"
+ },
+ "MMSI": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "MERIT MEDICAL SYSTEMS INC"
+ },
+ "MATW": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "MATTHEWS INTL CORP-CLASS A"
+ },
+ "MDXG": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "MIMEDX GROUP INC"
+ },
+ "PRAA": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "PRA GROUP INC"
+ },
+ "BKU": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "BANKUNITED INC"
+ },
+ "NVDG": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "LEVERAGE SHARES 2X NVDA"
+ },
+ "IREX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "TRADR 2X LONG IREN DAILY ETF"
+ },
+ "FRHC": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "FREEDOM HOLDING CORP/NV"
+ },
+ "ZUMZ": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ZUMIEZ INC"
+ },
+ "PBYI": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "PUMA BIOTECHNOLOGY INC"
+ },
+ "JATT": {
+  "industry": "Diversified",
+  "stock_type": "COMMON",
+  "long_name": "JATT II ACQUISITION CORP"
+ },
+ "VOR": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "VOR BIOPHARMA INC"
+ },
+ "TYRA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "TYRA BIOSCIENCES INC"
+ },
+ "WLTH": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "WEALTHFRONT CORP"
+ },
+ "SMA": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "SMARTSTOP SELF STORAGE REIT"
+ },
+ "XTL": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "SS SPDR S&P TELECOM ETF"
+ },
+ "VGIT": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANGUARD INTERMEDIATE-TERM T"
+ },
+ "VTEB": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANGUARD TAX-EXEMPT BOND ETF"
+ },
+ "SFNC": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "SIMMONS FIRST NATL CORP-CL A"
+ },
+ "BLIV": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "BELIVE HOLDINGS"
+ },
+ "GNS": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "GENIUS GROUP LTD"
+ },
+ "CISO": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "CISO GLOBAL INC"
+ },
+ "AMOD": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "ALPHA MODUS HOLDINGS INC"
+ },
+ "BTLN": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "BRIGHTLINE INTERACTIVE INC"
+ },
+ "IOTR": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "IOTHREE LTD"
+ },
+ "LPLA": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "LPL FINANCIAL HOLDINGS INC"
+ },
+ "WSBC": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "WESBANCO INC"
+ },
+ "SNEX": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "STONEX GROUP INC"
+ },
+ "FTGC": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "FIRST TRUST GLOBAL TACTICAL"
+ },
+ "SHM": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "SS SPDR N ICE ST MUNI ETF"
+ },
+ "INMU": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES INTERMEDIATE MUNI IN"
+ },
+ "INTZ": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "INTRUSION INC"
+ },
+ "RXT": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "RACKSPACE TECHNOLOGY INC"
+ },
+ "CMS PRB": {
+  "industry": "Utilities",
+  "stock_type": "PREFERRED",
+  "long_name": "CONSUMERS PWR CO: CMS PRB"
+ },
+ "EDN": {
+  "industry": "Utilities",
+  "stock_type": "ADR",
+  "long_name": "EMP DISTRIB Y COMERC NOR-ADR"
+ },
+ "DXST": {
+  "industry": "Utilities",
+  "stock_type": "COMMON",
+  "long_name": "DECENT HOLDING INC-A"
+ },
+ "CPK": {
+  "industry": "Utilities",
+  "stock_type": "COMMON",
+  "long_name": "CHESAPEAKE UTILITIES CORP"
+ },
+ "BIPH": {
+  "industry": "Utilities",
+  "stock_type": "PREFERRED",
+  "long_name": "BROOKFIELD INFRASTRUCTURE FINANCE ULC"
+ },
+ "NEE PRU": {
+  "industry": "Utilities",
+  "stock_type": "PREFERRED",
+  "long_name": "NEXTERA ENERGY CAPITAL"
+ },
+ "NXTT": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "NEXT TECHNOLOGY HOLDING INC"
+ },
+ "FNUC": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "FRONTIER NUCLEAR AND MINERAL"
+ },
+ "BOT": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "ROBOSTRATEGY INC"
+ },
+ "ALISU": {
+  "industry": "Diversified",
+  "stock_type": "UNIT",
+  "long_name": "CALISA ACQUISITION CORP"
+ },
+ "MSFD": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DIRXN DLY MSFT BEAR 1X E-USI"
+ },
+ "SBRA": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "SABRA HEALTH CARE REIT INC"
+ },
+ "FIZZ": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "NATIONAL BEVERAGE CORP"
+ },
+ "MOBI": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "MOBIA MEDICAL INC"
+ },
+ "LKFT": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "ADR",
+  "long_name": "LAKEFRONT BIOTHERAPEUTIC-ADR"
+ },
+ "SI": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "SHOULDER INNOVATIONS INC"
+ },
+ "SOUX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DEFIANCE DT 2XL SOUN ETF"
+ },
+ "TSQ": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "TOWNSQUARE MEDIA INC - CL A"
+ },
+ "ETHD": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "PRSHRS ULTRSRT ETHR ETF"
+ },
+ "GIB": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "CGI INC"
+ },
+ "BULZ": {
+  "industry": "",
+  "stock_type": "ETN",
+  "long_name": "MICROSECTORS FANG&INN 3X LEV"
+ },
+ "EPRX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "EUPRAXIA PHARMACEUTICALS INC"
+ },
+ "ZCMD": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "ZHONGCHAO INC-CLASS A"
+ },
+ "DPU": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "NEXPU LTD"
+ },
+ "OFAL": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "OFA GROUP-A"
+ },
+ "BOXL": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "BOXLIGHT CORP - CLASS A"
+ },
+ "AZI": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "AUTOZI INTERNET TECHNOLOGY-A"
+ },
+ "TSGB": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "TREASURE GLOBAL INC"
+ },
+ "NCI": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "NEO-CONCEPT INTL GROUP HLD-A"
+ },
+ "GSIW": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "GARDEN STAGE LTD-A"
+ },
+ "CTOR": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "CITIUS ONCOLOGY INC"
+ },
+ "DSY": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "BIG TREE CLOUD HOLDINGS LT-A"
+ },
+ "TSLT": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "T-REX 2X LNG TESLA DLY TRGT"
+ },
+ "ALVO": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ALVOTECH SA"
+ },
+ "FRMI": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "FERMI INC"
+ },
+ "ANTY": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "PROSHARES ULTRASHRT ANTHRPIC"
+ },
+ "ANS": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GRANITE 2X SHRT ANT DY ETF"
+ },
+ "CAN": {
+  "industry": "Technology",
+  "stock_type": "ADR",
+  "long_name": "CANAAN INC"
+ },
+ "EVRL": {
+  "industry": "Diversified",
+  "stock_type": "COMMON",
+  "long_name": "EVERLI GLOBAL HOLDINGS INC"
+ },
+ "CYPH": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "CYPHERPUNK TECHNOLOGIES INC"
+ },
+ "VBIO": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "VALION BIO INC"
+ },
+ "BFLR": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "BLUEFLARE INC"
+ },
+ "IMCC": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "IM CANNABIS CORP"
+ },
+ "ELPW": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "ELONG POWER HOLDING-A"
+ },
+ "TRUG": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "TRUGOLF HOLDINGS INC-CL A"
+ },
+ "ETH": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GRAYSCALE ETHEREUM STAKING M"
+ },
+ "FETH": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "FIDELITY ETHEREUM FUND"
+ },
+ "ETHE": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GRAYSCALE ETHEREUM STAKING E"
+ },
+ "NMFC": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "NEW MOUNTAIN FINANCE CORP"
+ },
+ "UCB": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "UNITED COMMUNITY BANKS/GA"
+ },
+ "FBLLU": {
+  "industry": "Diversified",
+  "stock_type": "UNIT",
+  "long_name": "FOOTBALL MANAGER SPAC INC"
+ },
+ "UNIT": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "UNITI GROUP INC"
+ },
+ "WFF": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "WF HOLDING LTD/MY"
+ },
+ "SXTC": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "CHINA SXT PHARMACEUTICALS-A"
+ },
+ "ASH": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "ASHLAND INC"
+ },
+ "JYD": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "JAYUD GLOBAL LOGISTICS LTD-A"
+ },
+ "PTIV": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "PINEAPPLE FINANCIAL INC"
+ },
+ "JONER": {
+  "industry": "Diversified",
+  "stock_type": "RIGHT",
+  "long_name": "JONES VENTURES ACQUI CORP-R"
+ },
+ "NTH": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "NTH CYCLE HOLDING"
+ },
+ "EWBC": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "EAST WEST BANCORP INC"
+ },
+ "EXFY": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "EXPENSIFY INC - A"
+ },
+ "PDC": {
+  "industry": "Technology",
+  "stock_type": "ADR",
+  "long_name": "PERPETUALS.COM LTD"
+ },
+ "RZLV": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "REZOLVE AI PLC"
+ },
+ "VEEE": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "TWIN VEE POWERCATS CO"
+ },
+ "DSGN": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "DESIGN THERAPEUTICS INC"
+ },
+ "WTFC": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "WINTRUST FINANCIAL CORP"
+ },
+ "SSB": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "SOUTHSTATE BANK CORP"
+ },
+ "SKYA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "SKYAI INC"
+ },
+ "FOFO": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "HANG FENG TECHNOLOGY INNOVAT"
+ },
+ "FISN": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "DEEP FISSION INC"
+ },
+ "INVZ": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "INNOVIZ TECHNOLOGIES LTD"
+ },
+ "EHGO": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ESHALLGO INTERNATIONAL INC"
+ },
+ "OWLS": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "OBOOK HOLDINGS INC CL A"
+ },
+ "TVGN": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "TEVOGEN INC"
+ },
+ "XCUR": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "EXICURE INC"
+ },
+ "VAI": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "VALOR ENERGY INCORPORATED"
+ },
+ "AUC": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "ATIF HOLDINGS LTD"
+ },
+ "SCTX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "SCRIBE THERAPEUTICS INC"
+ },
+ "AGPU": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "AXE COMPUTE INC"
+ },
+ "ODTX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ODYSSEY THERAPEUTICS INC"
+ },
+ "AGMB": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "ADR",
+  "long_name": "AGOMAB THERAPEUTICS NV"
+ },
+ "IMUX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "IMMUNIC INC"
+ },
+ "CRTO": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "CRITEO SA-SPON"
+ },
+ "RVLV": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "REVOLVE GROUP INC-A"
+ },
+ "LBTYK": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "LIBERTY GLOBAL LTD-C"
+ },
+ "QNST": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "QUINSTREET INC"
+ },
+ "AVZO": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "AVENZO THERAPEUTICS INC"
+ },
+ "CTEV": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "CLARITEV CORP"
+ },
+ "STNG": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "SCORPIO TANKERS INC"
+ },
+ "KXIN": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "KAIXIN HOLDINGS"
+ },
+ "ATER": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ATERIAN INC"
+ },
+ "BBCI": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "BRADBURY CAPITAL INC"
+ },
+ "AGYS": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "AGILYSYS INC"
+ },
+ "FVN": {
+  "industry": "Diversified",
+  "stock_type": "COMMON",
+  "long_name": "FUTURE VISION II ACQUISITION"
+ },
+ "ELRY": {
+  "industry": "Diversified",
+  "stock_type": "COMMON",
+  "long_name": "ELROY AIR INC"
+ },
+ "ZYN": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "PTL LTD-A"
+ },
+ "PPBT": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "ADR",
+  "long_name": "PURPLE BIOTECH LTD-ADR"
+ },
+ "EWA": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES MSCI AUSTRALIA ETF"
+ },
+ "VO": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VNGRD MRNGSTR MD-CAP ETF-USD"
+ },
+ "VGSH": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANGUARD SHORT-TERM TREASURY"
+ },
+ "TFI": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "SS SPDR N ICE MUNI BOND ETF"
+ },
+ "IBTH": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES IBONDS DEC 2027 TERM"
+ },
+ "SCMB": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "SCHWAB MUNICIPAL BOND ETF"
+ },
+ "CSHI": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "NEOS ENHANCED INCOME 1-3 MON"
+ },
+ "SPTI": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "SS SP PRT INT TRM TRE IDX-UI"
+ },
+ "PIPR": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "PIPER SANDLER COS"
+ },
+ "SMDS": {
+  "industry": "Industrial",
+  "stock_type": "ADR",
+  "long_name": "DS SMITH PLC-SPON ADR"
+ },
+ "LGND": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "LIGAND PHARMACEUTICALS"
+ },
+ "TNET": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "TRINET GROUP INC"
+ },
+ "GFF": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "GRIFFON CORP"
+ },
+ "ADUS": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ADDUS HOMECARE CORP"
+ },
+ "VELL": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DEFINCE DLY TRGT 2X VELO ETF"
+ },
+ "ULTY": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "YIELDMAX ULTRA OPTION INC"
+ },
+ "TSLY": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "YIELDMAX TSLA OPTION INC ETF"
+ },
+ "AGG": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES CORE U.S. AGGREGATE"
+ },
+ "PBH": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "PRESTIGE CONSUMER HEALTHCARE"
+ },
+ "STFS": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "STAR FASHION CULTURE HLDG-A"
+ },
+ "ANRO": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ALTO NEUROSCIENCE INC"
+ },
+ "OFRM": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ONCE UPON A FARM PBC"
+ },
+ "EBC": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "EASTERN BANKSHARES INC"
+ },
+ "FIBK": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "FIRST INTERSTATE BANCSYS-A"
+ },
+ "BATRK": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ATLANTA BRAVES HOLDINGS IN-C"
+ },
+ "WFRD": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "WEATHERFORD INTERNATIONAL CO"
+ },
+ "BRVE": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "BRAVEHEART BIO INC"
+ },
+ "XENE": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "XENON PHARMACEUTICALS INC"
+ },
+ "SPAL": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GRSH 2X LONG SPCX ETF"
+ },
+ "SPCM": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "TRADR 2X LONG SPACEX DLY ETF"
+ },
+ "EPC": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "EDGEWELL PERSONAL CARE CO"
+ },
+ "ANTQ": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DEFIANCE 2X ANT SHRT DLY ETF"
+ },
+ "SPWR": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "SUNPOWER INC"
+ },
+ "AWR": {
+  "industry": "Utilities",
+  "stock_type": "COMMON",
+  "long_name": "AMERICAN STATES WATER CO"
+ },
+ "ANDE": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ANDERSONS INC/THE"
+ },
+ "RNAC": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "CARTESIAN THERAPEUTICS INC"
+ },
+ "XHG": {
+  "industry": "Financial",
+  "stock_type": "ADR",
+  "long_name": "XCHANGE TEC.INC"
+ },
+ "SENS": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "SENSEONICS HOLDINGS INC"
+ },
+ "MSFU": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DIREXION DAILY MSFT BULL 2X"
+ },
+ "GBR": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "NEW CONCEPT ENERGY INC"
+ },
+ "AEI": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "ALSET INC"
+ },
+ "RENX": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "RENX ENTERPRISES CORP"
+ },
+ "WHLRL": {
+  "industry": "Financial",
+  "stock_type": "CONVPREFERRED",
+  "long_name": "WHEELER REAL ESTATE INVESTMENT TRUST INC"
+ },
+ "AURE": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "AURELION INC"
+ },
+ "FAMI": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "FARMMI INC-A"
+ },
+ "EMISR": {
+  "industry": "Diversified",
+  "stock_type": "RIGHT",
+  "long_name": "EMMIS ACQUISITION CORP"
+ },
+ "DTSS": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "DATASEA INTELLIGENT TEC-CL A"
+ },
+ "AVXX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DFNCE DLY TGT 2X LG AVAV ETF"
+ },
+ "FFAI": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "FARADAY FUTURE INTELLIGENT E"
+ },
+ "NUS": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "NU SKIN ENTERPRISES INC - A"
+ },
+ "DAKT": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "DAKTRONICS INC"
+ },
+ "VNDA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "VANDA PHARMACEUTICALS INC"
+ },
+ "VWO": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANGUARD FTSE EMERGING MARKE"
+ },
+ "NZF": {
+  "industry": "",
+  "stock_type": "CLOSED-END FUND",
+  "long_name": "NUVEEN MUNICIPAL CREDIT INC"
+ },
+ "OMF": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "ONEMAIN HOLDINGS INC"
+ },
+ "MTN": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "VAIL RESORTS INC"
+ },
+ "PSNY": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "ADR",
+  "long_name": "POLESTAR AUTOMOTIVE-CL A ADS"
+ },
+ "MOAT": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANECK MORNINGSTAR WIDE MOAT"
+ },
+ "VGLT": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANGUARD LONG-TERM TREASURY"
+ },
+ "LINE": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "LINEAGE INC"
+ },
+ "MPLT": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "MAPLIGHT THERAPEUTICS INC"
+ },
+ "NX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "QUANEX BUILDING PRODUCTS"
+ },
+ "SUJA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "SUJA LIFE INC CL A"
+ },
+ "BRCC": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "BRC INC-A"
+ },
+ "BWLP": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "BW LPG LTD"
+ },
+ "SB": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "SAFE BULKERS INC"
+ },
+ "NNDM": {
+  "industry": "Technology",
+  "stock_type": "ADR",
+  "long_name": "NANO DIMENSION LTD - ADR"
+ },
+ "CINT": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "CI&T INC/UNITED STATES-A"
+ },
+ "EXOD": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "EXODUS MOVEMENT INC - A"
+ },
+ "FFTT": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "MASONGLORY LTD - CLASS A"
+ },
+ "HXL": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "HEXCEL CORP"
+ },
+ "MRTN": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "MARTEN TRANSPORT LTD"
+ },
+ "TXCP": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "TEXAS CAPITAL BANCSHARES INC"
+ },
+ "FLNG": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "FLEX LNG LTD"
+ },
+ "YSXT": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "YSX TECH CO LTD"
+ },
+ "GNLN": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "GREENLANE HOLDINGS INC - A"
+ },
+ "RMSG": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "REAL MESSENGER CORP"
+ },
+ "AIIO": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ROBO.AI INC"
+ },
+ "SFIX": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "STITCH FIX INC-CLASS A"
+ },
+ "GVH": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "GLOBAVEND HOLDINGS LTD"
+ },
+ "PASW": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "PING AN BIOMEDICAL CO-A"
+ },
+ "ATTT": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ATLAS TRINITY TECH LTD"
+ },
+ "PMEC": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "PRIMECH HOLDINGS LTD"
+ },
+ "PSIG": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "PS INTERNATIONAL GROUP LTD"
+ },
+ "GCL": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "GCL GLOBAL HOLDINGS LTD"
+ },
+ "GUER": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "GUERRILLA RF INC "
+ },
+ "MNDO": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "MIND CTI LTD"
+ },
+ "OBE": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "OBSIDIAN ENERGY LTD"
+ },
+ "CPER": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "UNITED STATES COPPER INDEX"
+ },
+ "RNST": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "RENASANT CORP"
+ },
+ "VMBS": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANGUARD MORTGAGE-BACKED SEC"
+ },
+ "IRD": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "OPUS GENETICS INC"
+ },
+ "SWIM": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "LATHAM GROUP INC"
+ },
+ "MFC": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "MANULIFE FINANCIAL CORP"
+ },
+ "MLKN": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "MILLERKNOLL INC"
+ },
+ "CLB": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "CORE LABORATORIES INC"
+ },
+ "MEC": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "MAYVILLE ENGINEERING CO INC"
+ },
+ "EVLV": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "EVOLV TECHNOLOGIES HOLDINGS"
+ },
+ "PB": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "PROSPERITY BANCSHARES INC"
+ },
+ "DMRA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "DAMORA THERAPEUTICS INC"
+ },
+ "KODK": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "EASTMAN KODAK CO"
+ },
+ "RPC": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "RIDGEPOST CAPITAL INC-A"
+ },
+ "TARS": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "TARSUS PHARMACEUTICALS INC"
+ },
+ "TRN": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "TRINITY INDUSTRIES INC"
+ },
+ "CBRL": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "CRACKER BARREL OLD COUNTRY"
+ },
+ "VRA": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "VERA BRADLEY INC"
+ },
+ "EDHL": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "EVERBRIGHT DIGITAL HOLDING L"
+ },
+ "RCEL": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "AVITA MEDICAL INC"
+ },
+ "SRZN": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "SURROZEN INC"
+ },
+ "ORC": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "ORCHID ISLAND CAPITAL INC"
+ },
+ "HAE": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "HAEMONETICS CORP/MASS"
+ },
+ "IMXI": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "INTERNATIONAL MONEY EXPRESS"
+ },
+ "BGC": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "BGC GROUP INC-A"
+ },
+ "VV": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VNGRD MRGSTR LRG-CAP ETF-USD"
+ },
+ "EEFT": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "EURONET WORLDWIDE INC"
+ },
+ "PMT": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "PENNYMAC MORTGAGE INVESTMENT"
+ },
+ "YMAX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "YIELDMAX UNIVERSE FO IN ETFS"
+ },
+ "KBWD": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "INVESCO KBW HIGH DIVIDEND YI"
+ },
+ "HLI": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "HOULIHAN LOKEY INC"
+ },
+ "ARCT": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ARCTURUS THERAPEUTICS HOLDIN"
+ },
+ "NEA": {
+  "industry": "",
+  "stock_type": "CLOSED-END FUND",
+  "long_name": "NUVEEN AMT-FREE MUNICIPAL INCO"
+ },
+ "DFSV": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DIMENSIONAL US SMALL CAP VAL"
+ },
+ "IJR": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES CORE S&P SMALL-CAP E"
+ },
+ "HYLB": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "XTRACKERS USD HIGH YIELD COR"
+ },
+ "QUIK": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "QUICKLOGIC CORP"
+ },
+ "ERY": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DIREXION DLY ENGY BR 2X-US I"
+ },
+ "RNGR": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "RANGER ENERGY SERVICES-CL A"
+ },
+ "IRDM": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "IRIDIUM COMMUNICATIONS INC"
+ },
+ "HTO": {
+  "industry": "Utilities",
+  "stock_type": "COMMON",
+  "long_name": "H2O AMERICA"
+ },
+ "HTOEU": {
+  "industry": "Utilities",
+  "stock_type": "CONVPREFERRED",
+  "long_name": "H2O AMER CORPORATE UNITS"
+ },
+ "MSEX": {
+  "industry": "Utilities",
+  "stock_type": "COMMON",
+  "long_name": "MIDDLESEX WATER CO"
+ },
+ "AVA": {
+  "industry": "Utilities",
+  "stock_type": "COMMON",
+  "long_name": "AVISTA CORP"
+ },
+ "SOJE": {
+  "industry": "Utilities",
+  "stock_type": "PREFERRED",
+  "long_name": "SOUTHERN CO"
+ },
+ "VMET": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "VERSAMET ROYALTIES CORP"
+ },
+ "HPP": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "HUDSON PACIFIC PROPERTIES IN"
+ },
+ "LAND": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "GLADSTONE LAND CORP"
+ },
+ "XZO": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "EXZEO GROUP INC"
+ },
+ "NXP": {
+  "industry": "",
+  "stock_type": "CLOSED-END FUND",
+  "long_name": "NUVEEN SELECT TAX-FREE INC"
+ },
+ "MAAS": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "MAASE INC-A"
+ },
+ "FG": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "F&G ANNUITIES & LIFE INC"
+ },
+ "GIII": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "G-III APPAREL GROUP LTD"
+ },
+ "CBLL": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "CERIBELL INC"
+ },
+ "RITM": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "RITHM CAPITAL CORP"
+ },
+ "MSBT": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "MORGAN STANLEY BITCOIN TRUST"
+ },
+ "BIZD": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANECK BDC INCOME ETF"
+ },
+ "SPNT": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "SIRIUSPOINT LTD"
+ },
+ "EWU": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES MSCI UNITED KINGDOM"
+ },
+ "SON": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "SONOCO PRODUCTS CO"
+ },
+ "IEUR": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES CORE MSCI EUROPE ETF"
+ },
+ "WOR": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "WORTHINGTON ENTERPRISES INC"
+ },
+ "TPB": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "TURNING POINT BRANDS INC"
+ },
+ "SFBS": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "SERVISFIRST BANCSHARES INC"
+ },
+ "TOWN": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "TOWNE BANK"
+ },
+ "ZWS": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "ZURN ELKAY WATER SOLUTIONS C"
+ },
+ "PPCB": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "PROPANC BIOPHARMA INC"
+ },
+ "LIS": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "LIS TECHNOLOGIES INC"
+ },
+ "TECL": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DIRE DAI TEC BULL 3X ETF-USD"
+ },
+ "IMMR": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "IMMERSION CORP"
+ },
+ "ZIP": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "ZIPRECRUITER INC-A"
+ },
+ "ENIC": {
+  "industry": "Utilities",
+  "stock_type": "ADR",
+  "long_name": "ENEL CHILE SA-ADR"
+ },
+ "NXDR": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "NEXTDOOR HOLDINGS INC"
+ },
+ "OMSW": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "OHMYSWIFT LTD"
+ },
+ "YXT": {
+  "industry": "Technology",
+  "stock_type": "ADR",
+  "long_name": "YXT.COM GROUP HOLDING LTD"
+ },
+ "HIT": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "HEALTH IN TECH INC-CLASS A"
+ },
+ "PULS": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "PGIM ULTRA SHORT BOND ETF"
+ },
+ "RVT": {
+  "industry": "",
+  "stock_type": "CLOSED-END FUND",
+  "long_name": "ROYCE SMALL-CAP TRUST INC"
+ },
+ "IIPR": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "INNOVATIVE INDUSTRIAL PROPER"
+ },
+ "OSPN": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "ONESPAN INC"
+ },
+ "OPEN": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "OPENDOOR TECHNOLOGIES INC"
+ },
+ "ANGX": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "ANGEL STUDIOS INC"
+ },
+ "CARS": {
+  "industry": "Communications",
+  "stock_type": "COMMON",
+  "long_name": "CARS.COM INC"
+ },
+ "SKIL": {
+  "industry": "Technology",
+  "stock_type": "COMMON",
+  "long_name": "SKILLSOFT CORP"
+ },
+ "TX": {
+  "industry": "Basic Materials",
+  "stock_type": "ADR",
+  "long_name": "TERNIUM SA-SPONSORED ADR"
+ },
+ "BIOA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "BIOAGE LABS INC"
+ },
+ "BOOT": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "BOOT BARN HOLDINGS INC"
+ },
+ "KACQ U": {
+  "industry": "Diversified",
+  "stock_type": "UNIT",
+  "long_name": "KARTOON STUDIOS ACQUISITION"
+ },
+ "NBHC": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "NATIONAL BANK HOLD-CL A"
+ },
+ "USOI": {
+  "industry": "",
+  "stock_type": "ETN",
+  "long_name": "UBS AG ETR CR OIL SHAR COV"
+ },
+ "GCC": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "WISDOMTREE ENHANCED COMMODIT"
+ },
+ "NEHI": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "NEOS ETH HIGH INCOME ETF"
+ },
+ "RMT": {
+  "industry": "",
+  "stock_type": "CLOSED-END FUND",
+  "long_name": "ROYCE MICRO-CAP TRUST INC"
+ },
+ "IONZ": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DEF DAILY TAR 2X IONQ"
+ },
+ "ESGE": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "ISHARES INC ISHARES ESG AWAR"
+ },
+ "OPFI": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "OPPFI INC"
+ },
+ "FRSX": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "ADR",
+  "long_name": "FORESIGHT AUTONOMOUS-SP ADR"
+ },
+ "VB": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANGUARD MOST SM-CAP ETF-USD"
+ },
+ "REPX": {
+  "industry": "Energy",
+  "stock_type": "COMMON",
+  "long_name": "RILEY EXPLORATION PERMIAN IN"
+ },
+ "LEVI": {
+  "industry": "Consumer, Cyclical",
+  "stock_type": "COMMON",
+  "long_name": "LEVI STRAUSS & CO- CLASS A"
+ },
+ "TSMX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "DIRXN DLY TSM BULL 2X ETF-UI"
+ },
+ "FRME": {
+  "industry": "Financial",
+  "stock_type": "COMMON",
+  "long_name": "FIRST MERCHANTS CORP"
+ },
+ "INMD": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "INMODE LTD"
+ },
+ "NAD": {
+  "industry": "",
+  "stock_type": "CLOSED-END FUND",
+  "long_name": "NUVEEN MUNICIPAL INCOME FUND"
+ },
+ "NVG": {
+  "industry": "",
+  "stock_type": "CLOSED-END FUND",
+  "long_name": "NUVEEN AMT-FR MUNI CRDT"
+ },
+ "HYD": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANECK HIGH YIELD MUNI ETF"
+ },
+ "BXDC": {
+  "industry": "Financial",
+  "stock_type": "REIT",
+  "long_name": "BLACKSTONE DIGITAL INFRASTRU"
+ },
+ "AFYA": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "AFYA LTD-CLASS A"
+ },
+ "TECX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "TECTONIC THERAPEUTIC INC"
+ },
+ "CSBR": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "CHAMPIONS ONCOLOGY INC"
+ },
+ "QTTB": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "Q32 BIO INC"
+ },
+ "ELE": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "ELEMENTAL ROYALTY CORP"
+ },
+ "IART": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "INTEGRA LIFESCIENCES HOLDING"
+ },
+ "BSM": {
+  "industry": "Energy",
+  "stock_type": "MLP",
+  "long_name": "BLACK STONE MINERALS LP"
+ },
+ "SCZM": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "SANTACRUZ SILVER MINING LTD"
+ },
+ "LARSU": {
+  "industry": "Diversified",
+  "stock_type": "UNIT",
+  "long_name": "LARIS GROWTH ACQUISITION COR"
+ },
+ "REMX": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "VANECK RAR EARTH ND STG-USDI"
+ },
+ "LIT": {
+  "industry": "",
+  "stock_type": "ETF",
+  "long_name": "GLOBAL X LITHIUM & BATTERY T"
+ },
+ "AXNX": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "AXONEX AI GROUP LTD"
+ },
+ "CLRB": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "CELLECTAR BIOSCIENCES INC"
+ },
+ "LIMN": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "LIMINATUS PHARMA INC-CL A"
+ },
+ "SGLY": {
+  "industry": "Industrial",
+  "stock_type": "COMMON",
+  "long_name": "COMPOWER LTD"
+ },
+ "RGP": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "RESOURCES CONNECTION INC"
+ },
+ "JUNS": {
+  "industry": "Consumer, Non-cyclical",
+  "stock_type": "COMMON",
+  "long_name": "JUPITER NEUROSCIENCES INC"
+ },
+ "NUCL": {
+  "industry": "Basic Materials",
+  "stock_type": "COMMON",
+  "long_name": "EAGLE NUCLEAR ENERGY CORP"
  }
 }

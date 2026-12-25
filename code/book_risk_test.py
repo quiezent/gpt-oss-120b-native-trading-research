@@ -54,7 +54,10 @@ print("   NAV9 + ML2, 5 Nov 15:30:", real)
 check("a real stored book renders a line", real and "worst overnight gap" in real)
 
 # the review of dfa3048: bars that stop early, zero-volume placeholders, a book with no history at all
+_bars = trader._daily                        # TQQQ's file ended on 19 Oct when this was written; it is fetched again since Dec 2026
+trader._daily = lambda s: {d: v for d, v in _bars(s).items() if s != "TQQQ" or d <= "20261019"}
 tq = trader.book_risk({"value": 30000.0, "positions": [{"symbol": "TQQQ", "quantity": 300, "close": 100.0}], "orders": []}, "20261106")
+trader._daily = _bars
 check("bars that stop early are named, with their last date", tq and "TQQQ (no bars after 20261019)" in tq, (tq or "")[-120:])
 sh = trader.book_risk({"value": 30000.0, "positions": [{"symbol": "SPY", "quantity": 20, "close": 735.0},
                                                        {"symbol": "SHAZ", "quantity": -100, "close": 30.0}], "orders": []}, "20261106")

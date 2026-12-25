@@ -153,10 +153,15 @@ _out = [n_ for n_ in dir(paper) if isinstance(getattr(paper, n_), Path) and TMP 
 if _out:
     print(f"FAIL paths still outside the temporary folder: {_out}")
     sys.exit(1)
+LEDGERS = SRC / "archive" / "december" if (SRC / "archive" / "december" / "fills.jsonl").exists() else SRC   # December's, once archived
 if SRC.exists():
     for f in ("fills.jsonl", "orders.jsonl", "sleeves.json", "dividends.jsonl", "splits.jsonl", "looks.json", "notes.json", "late_endings.json"):
-        if (SRC / f).exists():
-            shutil.copy(SRC / f, TMP / f)
+        if (LEDGERS / f).exists():
+            shutil.copy(LEDGERS / f, TMP / f)
+    # the books as they were when this was written, through 16 Dec: later ones were closed out, and too small for a room of their own
+    for f, old in (("fills.jsonl", lambda r: paper.et_date(r["time"]) <= "20261216"), ("orders.jsonl", lambda r: r["time"] < "2026-12-17T05:00")):
+        rows_ = [l for l in (TMP / f).read_text(encoding="utf-8").splitlines() if l.strip() and old(json.loads(l))]
+        (TMP / f).write_text("\n".join(rows_) + "\n", encoding="utf-8")
 
 
 class GW:

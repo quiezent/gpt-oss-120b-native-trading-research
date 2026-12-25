@@ -11,18 +11,29 @@ data/bars30. Nothing is fetched.
 
 The definitions are the Trading Model Researcher's (Trader-models runs/ml/research/week6_prep/carry/live, 15 Nov 2026),
 written again here:
-- A run is one sleeve from one start (sleeves.json "start"); base-ml's run from 25 Oct is one run across weeks. Its fills
-  are the sleeve's fills, one per exec_id (the latest record wins, as paper.fills), on its days. A restarted sleeve's
-  Friday book is in no run: the TWS Gateway Owner closes it before Monday's open, outside every sleeve's value, so the
-  night into Monday is recorded only for a run that continues.
-- The book at the close of P: that run's fills on P and before, a split with P < ex_date <= D multiplying the quantity
-  carried into D and dividing its close (as paper.py applies splits).
+- A run is one sleeve from one start (sleeves.json "start"); base-ml's run from 25 Oct is one run across weeks. Its first
+  day is the session of its first look: a start after a day's close counts from the next session, so that day stays with
+  the old run of the same name. Its fills are the sleeve's fills, one per exec_id (the latest record wins, as paper.fills),
+  on its days. A restarted sleeve's Friday book is in no run: the TWS Gateway Owner closes it before Monday's open, outside
+  every sleeve's value, so the night into Monday is recorded only for a run that continues.
+- The book at the close of P: that run's fills on P and before. A split with P < ex_date <= D multiplies the quantity
+  carried into D and divides its close, as paper.py applies splits: to whole shares, the rest of a share paid in cash
+  (here at P's close, so it is in no leg).
 - Prices are unadjusted. data/bars holds ADJUSTED_LAST bars; a day's factor k = (09:30 30-minute TRADES bar open) / (daily
   open), the two being the same print, un-adjusts that day's open and close. A day with no 30-minute bar takes k from the
   nearest day that has one; a name with no 30-minute bars takes k from the orders' arrival quotes (arrival.close is the
-  previous session's raw close), else k = 1. Name-days with no bar at all take the close from the framework's own marks
-  (next session's 09:00 look states, weekend looks, arrival closes, else the day's latest look) and the open from that
-  day's opening-auction fills (tif OPG), else its first fill 09:30:00-09:34:59.
+  previous session's close), else k = 1 at its last daily bar. On an ex-date IBKR re-bases the daily bars before it and
+  gives the previous close re-based too: over a split divided by its ratio, over a dividend less x, its amount a share (the
+  dividend ledgers' per_share). So an arrival close dated the ex-date is as traded once the ratio is multiplied in and x
+  added, and a k borrowed across the ex-date is brought to the day's side of it: going forwards less x / c and divided by
+  the ratio, going backwards the reverse, c being the file's close before the ex-date. In that session x is off the whole
+  bar, not in proportion, so its open gets x * (1 - open / c) more. An ex-date no sleeve held over is in no ledger and is
+  not seen. (The arrival closes were less the dividend on 30 of the 31 ex-dates with orders to 22 Dec 2026; NVDA's of 2 Dec
+  were as traded, and it has 30-minute bars.)
+- Name-days with no bar at all take the close from the framework's own marks (next session's 09:00 look states, weekend
+  looks, arrival closes, as traded by the same rule, else the day's latest look) and the open from that day's
+  opening-auction fills (tif OPG), else its first fill 09:30:00-09:34:59. A look's mark on an ex-date is split-adjusted
+  but not less the dividend, which IBKR takes out of the daily bars only after the 07:30 refresh.
 - Gap leg of a carried position = q x (open of D - close of P). The open is the 09:30 print: open_src "bars30" (the
   name's 09:30 30-minute bar) is exact; "daily_k", "bars30_late", "fill" and "last_fill" are approximate (approx_open
   True); a name with no open at all has gap 0 and noopen True, and its whole close-to-close goes to the session leg.
@@ -73,6 +84,7 @@ import sys
 import traceback
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
+from fractions import Fraction
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -161,8 +173,29 @@ def utc_et_day(s):
     return datetime.fromisoformat(str(s).replace("Z", "+00:00")).astimezone(ET).strftime("%Y%m%d")
 
 
+def first_session(start, cal):
+    """The session of a run's first look: the day it started, or the next session when that day is none or had closed
+    (month_final.first_session; carry_record_test checks they agree). Jan 2027 build: with the start's own date, a run started
+    at 17:10 counted what the old sleeve of the same name had traded that day as its own, carried it every night after, and
+    cut the old run's last night. cal: the sessions with an SPY bar. A run that started after the last of them has no night
+    to record yet, so a plain date will do."""
+    t = datetime.fromisoformat(str(start).replace("Z", "+00:00")).astimezone(ET)
+    d = t.strftime("%Y%m%d")
+    if t.strftime("%H:%M:%S") >= close_of(d):
+        d = (t + timedelta(days=1)).strftime("%Y%m%d")
+    i = bisect.bisect_left(cal, d)
+    return cal[i] if i < len(cal) else d
+
+
 def sgn(x):
     return (x > 0) - (x < 0)
+
+
+def split_qty(q, ratio):
+    """(whole shares, toward zero, the part of a share left over) of q shares after a split: paper.split_qty's rule
+    (carry_record_test checks they agree)."""
+    x = Fraction(q) * Fraction(ratio).limit_denominator(1000)
+    return int(x), float(x - int(x))
 
 
 def set_order(p):
@@ -217,17 +250,26 @@ class Ledgers:
                 if r.get("sleeve") and r.get("symbol") and r.get("ex_date"):
                     dv[(r["sleeve"], r["symbol"], ymd(r["ex_date"]))] = r
         self.dividends = list(dv.values())
+        self.per_share = defaultdict(dict)         # symbol -> {ex_date: the dividend on a share held at the close before it}
+        for r in self.dividends:
+            try:                                   # a row booked after a split has per_share on the shares after it
+                x = float(r["per_share"]) * (r["split_adjusted_quantity"] / r["quantity"] if r.get("split_adjusted_quantity") else 1)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError):
+                continue
+            if 0 < x < math.inf:                   # a row corrected to 0 was no dividend
+                self.per_share[r["symbol"]][ymd(r["ex_date"])] = x
         self.splits, seen = [], set()               # each (symbol, ex_date) once, the first row, as paper.splits()
         for r in jl(self.runs_dir / "splits.jsonl", self.bad):
             if r.get("symbol") and r.get("ex_date") and (r["symbol"], ymd(r["ex_date"])) not in seen:
                 r["ex_date"] = ymd(r["ex_date"])
                 seen.add((r["symbol"], r["ex_date"]))
                 self.splits.append(r)
+        self.splits.sort(key=lambda r: r["ex_date"])
         self.runs = self._runs()
 
     def _runs(self):
         """[{id, sleeve, start, first, last (None: still running), start_cash, meta}]"""
-        rs = {}
+        rs, cal = {}, calendar_of(self)
         for name, d, daily, live in self.sets:
             sl = jload(d / "sleeves.json")
             if sl is None:
@@ -242,7 +284,7 @@ class Ledgers:
             for s, m in sl.items():
                 k = (s, m.get("start"))
                 r = rs.setdefault(k, {"sleeve": s, "start": m.get("start"), "start_cash": float(m["start_cash"]), "meta": m,
-                                      "first": utc_et_day(m["start"]) if m.get("start") else (span[0] if span else "00000000"),
+                                      "first": first_session(m["start"], cal) if m.get("start") else (span[0] if span else "00000000"),
                                       "last": end, "live": live, "metas": []})
                 r["meta"] = m
                 r["metas"].append((name, m))
@@ -300,16 +342,17 @@ class Prices:
         self.cal = calendar
         self.calset = set(calendar)
         self.day, self.b30, self.ks, self.flag = {}, {}, {}, {}
-        self.arr_close = defaultdict(dict)       # sym -> {ET date of the order: raw close of the session before}
-        self.fb_close_src = defaultdict(list)    # (sym, P) -> arrival closes
+        self.arr_close = defaultdict(dict)       # sym -> {ET date of the order: close of the session before (_load un-adjusts it)}
+        self.fb_close_src = defaultdict(list)    # (sym, P) -> arrival closes, in P's own shares
         for o in L.orders.values():
             a = o.get("arrival") or {}
             if a.get("close") and o.get("time"):
                 d = utc_et_day(o["time"])
                 self.arr_close[o["symbol"]][d] = a["close"]
                 p = self.prev_day(d)
-                if p:
-                    self.fb_close_src[(o["symbol"], p)].append(a["close"])
+                c = self._as_traded(o["symbol"], p, d, a["close"]) if p else None   # Jan 2027 build: the same rule as k's (_load)
+                if c is not None:
+                    self.fb_close_src[(o["symbol"], p)].append(c)
         self._dirs = {}
         self.fb_open = {}
         opg = {ref for ref, o in L.orders.items() if o.get("tif") == "OPG"}
@@ -352,13 +395,54 @@ class Prices:
         flag = "k_bars30"
         if not ks and daily:
             dl = sorted(daily)
-            import bisect
             for d_next, ac in self.arr_close.get(s, {}).items():
                 i = bisect.bisect_left(dl, d_next)
                 if i > 0 and daily[dl[i - 1]][1]:
-                    ks.setdefault(dl[i - 1], ac / daily[dl[i - 1]][1])
+                    c = self._as_traded(s, dl[i - 1], d_next, ac)
+                    if c is not None:
+                        ks.setdefault(dl[i - 1], c / daily[dl[i - 1]][1])
             flag = "k_from_arrival" if ks else "k_is_1"
+            if not ks:                                   # the last bar is as traded, times the ratio of a split since: the 07:30
+                ks[dl[-1]] = float(self._split_ratio(s, dl[-1], "99999999") or 1)       # refresh of an ex-date has it re-based
         self.day[s], self.b30[s], self.ks[s], self.flag[s] = daily, b30, ks, flag
+
+    def _split_ratio(self, s, P, d):
+        """The product of the ratios of s's splits with P < ex_date <= d (1 when there is none), or None when one of
+        them has no positive ratio. An arrival close dated d, when a split's ex-date is after P and on or before d, is
+        IBKR's split-adjusted close of the session P before it (SNDK, 8-for-1 ex 20 Nov 2026: 94.39 on 20 Nov for 19
+        Nov's 755.16), so this ratio un-adjusts it; an arrival whose ratio is None is not used."""
+        m = 1
+        for _, r, _ in self._ex_dates(s, P, d):
+            if r is None:
+                return None
+            m *= r
+        return m
+
+    def _ex_dates(self, s, P, d):
+        """s's ex-dates with P < ex_date <= d in order: [(ex_date, the split's ratio (1: no split, None: a split row with no
+        positive ratio), the dividend on a share held at the close before (0: none))]."""
+        ev = {x: [1, v] for x, v in self.L.per_share.get(s, {}).items() if P < x <= d}
+        for sp in self.L.splits:
+            if sp["symbol"] == s and P < sp["ex_date"] <= d:
+                try:
+                    r = float(sp.get("ratio"))
+                except (TypeError, ValueError):
+                    r = 0.0
+                ev.setdefault(sp["ex_date"], [1, 0.0])[0] = r if math.isfinite(r) and r > 0 else None
+        return [(x, *ev[x]) for x in sorted(ev)]
+
+    def _as_traded(self, s, P, d, c):
+        """The close of P as traded, from an arrival close c dated d: _split_ratio undone, and on a dividend's ex-date the
+        dividend added, for IBKR's previous close is less it from that morning (BEP, 0.392 ex 8 Dec 2026: 34.13 on 8 Dec for 7
+        Dec's 34.52). That close is rounded to the cent, so the sum is too: 34.522 traded at 34.52. None when a split has no
+        ratio."""
+        for _, m, x in reversed(self._ex_dates(s, P, d)):
+            if m is None:
+                return None
+            c = c * m + x
+            if x and c >= 1:                           # below a dollar a price has four decimals
+                c = round(c, 2)
+        return c
 
     def has_daily(self, s, d):
         """d's daily bar of s is in data/bars or data/bars_broad."""
@@ -374,7 +458,16 @@ class Prices:
             return 1.0, False
         x = ddate(d)
         best = min(ks, key=lambda y: (abs((ddate(y) - x).days), y))
-        return ks[best], False
+        # Jan 2027 build: IBKR re-bases the daily bars for a split, so k = as traded / the bar is the ratio times higher
+        # before an ex-date than from it on (SNDK: 8 on 19 Nov, 1 on the 20th). A k borrowed over one is brought to d's
+        # side: at 07:30 on 23 Nov the 20th had no k of its own yet, and 19 Nov's 8 opened it at 720 instead of 90. Over a
+        # dividend k is x / c higher before the ex-date, c the file's close there (BEP: 0.392 / 34.128 higher on 7 Dec).
+        k, ex = ks[best], self._ex_dates(s, min(best, d), max(best, d))
+        for e, m, x in ex if best < d else reversed(ex):
+            m = m or 1                                                 # no ratio in the ledger: as borrowed, as before
+            x = x / self.day[s][max(y for y in self.day[s] if y < e)][1]
+            k = (k - x) / m if best < d else k * m + x
+        return k, False
 
     def raw(self, s, d):
         """(open, close, open_src, close_src) or None."""
@@ -383,7 +476,11 @@ class Prices:
         if d in daily:
             k, exact = self._k(s, d)
             o, c = daily[d]
-            return (o * k if o else None, c * k, "bars30" if exact else "daily_k", "daily" if exact else "daily_k")
+            O, xs = o * k if o else None, self.L.per_share.get(s)
+            if O and xs and not exact:                             # the bar before a dividend's ex-date is x lower as a whole (QYLD,
+                x = xs.get(min((y for y in daily if y > d), default=None), 0.0)      # 20 Nov 2026: k, the close's, opened it at
+                O += x * (1 - o / c)                               # 16.667 where 16.66 traded)
+            return (O, c * k, "bars30" if exact else "daily_k", "daily" if exact else "daily_k")
         if d in b30:
             bb = b30[d]
             return (bb[0][1], bb[-1][2], "bars30" if bb[0][0] == "09:30" else "bars30_late", "bars30_last")
@@ -413,9 +510,12 @@ class Prices:
         for _ in range(10):                                       # look dirs after P up to the next trading day
             X = x.strftime("%Y%m%d")
             trading = X in self.calset
+            # that day's looks show P's close split-adjusted (SNDK 94.395), but as traded over a dividend (BEP 34.52; 39 of 39
+            # ex-dates with a 09:00 look to 22 Dec 2026), so only the ratio is undone
+            m = self._split_ratio(s, P, X)
             for hm, stem, marks in self._dir(X):
-                if (not trading or (hm == "0900" and stem[-5:] == "-0900")) and s in marks:
-                    v.append(marks[s])
+                if m is not None and (not trading or (hm == "0900" and stem[-5:] == "-0900")) and s in marks:
+                    v.append(marks[s] * m)
             if trading:
                 nxt = X
                 break
@@ -575,9 +675,16 @@ def run_nights(L, run, PR, EX, cal, upto):
     for i, D in enumerate(days):
         P = days[i - 1] if i else None
         for sp in L.splits:
-            if P is not None and P < sp["ex_date"] <= D and sp["symbol"] in pos:
-                pos[sp["symbol"]] *= sp["ratio"]
-                prevC[sp["symbol"]] /= sp["ratio"]
+            s, m = sp["symbol"], sp["ratio"]
+            if P is not None and P < sp["ex_date"] <= D and s in pos:
+                prevC[s] /= m
+                # Jan 2027 build: whole shares, as the books, the rest in cash at P's close (of 25 through a 1-for-10, 2.5 were
+                # carried, and the half for good once the 2 were sold). eve: traded since that close, so it goes through it too
+                eve = sum(f["shares"] if f["side"] == "BOT" else -f["shares"] for f in oh[D] if f["symbol"] == s and f["d"] < sp["ex_date"])
+                pos[s], part = split_qty(pos[s] + eve, m)
+                if eve:
+                    pos[s] -= eve * m                   # priced on its own, in D's shares, below
+                cash += part * prevC[s]
         bysym = defaultdict(list)
         for f in fl[D]:
             bysym[f["symbol"]].append(f)
@@ -636,7 +743,8 @@ def run_nights(L, run, PR, EX, cal, upto):
                 n += rem
             if nt is not None:
                 carried.append(nt)
-            q1 = r + n
+            q1 = int(round(r + n, 6))                   # the books hold whole shares
+            cash += (r + n - q1) * C                    # a part is left only of what was opened after the close on a split's eve
             if q1:
                 close_pos[s] = q1
                 prevC[s] = C
@@ -692,14 +800,15 @@ def night_rows(L, run, P, D, carried, value_P, div, PR, EX, outside=()):
         lp, lt = look_positions(lf[-1])
         if lp is not None:
             tt = lt[11:19]
-            book = defaultdict(float)
-            for f in L.fills:
-                if f.get("sleeve") == sleeve and run["first"] <= f["d"] <= P and (f["d"] < P or f["t"] < tt):
-                    k = 1
-                    for x in L.splits:
-                        if x["symbol"] == f["symbol"] and f["d"] < x["ex_date"] <= P:
-                            k *= x["ratio"]
-                    book[f["symbol"]] += k * (f["shares"] if f["side"] == "BOT" else -f["shares"])
+            book, due = defaultdict(int), [x for x in L.splits if x["ex_date"] <= P]
+            fl = [f for f in L.fills if f.get("sleeve") == sleeve and run["first"] <= f["d"] <= P and (f["d"] < P or f["t"] < tt)]
+            for f in fl + [None]:                       # each split before the first fill of its ex-date or later, as paper.book
+                while due and (f is None or due[0]["ex_date"] <= f["d"]):
+                    x = due.pop(0)
+                    if book[x["symbol"]]:
+                        book[x["symbol"]] = split_qty(book[x["symbol"]], x["ratio"])[0]
+                if f:
+                    book[f["symbol"]] += f["shares"] if f["side"] == "BOT" else -f["shares"]
             last_ok = {s: q for s, q in book.items() if q} == lp
     ff = look_files(L, sleeve, D)
     if ff:
@@ -711,7 +820,7 @@ def night_rows(L, run, P, D, carried, value_P, div, PR, EX, outside=()):
                 w = defaultdict(float, want)
                 for o in before:
                     w[o["sym"]] += o["q"]
-                want = {s: q for s, q in w.items() if abs(q) > 1e-9}
+                want = {s: round(q, 6) for s, q in w.items() if abs(q) > 1e-6}
             first_ok = want == lp
     nr = dict(P=P, D=D, night=f"{P}-{D}", sleeve=sleeve, run=run["id"], wk=wk, fam=fam, ml_tool=ml_tool, weekend=weekend, value_P=v, positions=len(rows), gross_usd=gross,
               net_usd=net, gross_x=gross / v if v else None, net_x=net / v if v else None,

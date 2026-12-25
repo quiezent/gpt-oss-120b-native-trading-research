@@ -1,4 +1,4 @@
-"""Build data/macro/calendar.json: scheduled US macro releases and FOMC decisions, 2023-10..2026-12, with
+"""Build data/macro/calendar.json: scheduled US macro releases and FOMC decisions, 2023-10..2027-12, with
 release time (ET), first-release values (ALFRED vintages) and the pre-release Kalshi market-implied expectation.
 
 Sources (all public): FRED/ALFRED API (key via ml_research.keys, never printed or written), federalreserve.gov
@@ -32,7 +32,7 @@ from ml_research import fred  # noqa: E402
 OUT = ROOT / "data" / "macro"
 CACHE = OUT / "cache"
 ET = ZoneInfo("America/New_York")
-UA = "Trader Training research contact via github.com/quiezent"
+UA = "market-calendar/1.0"        # a plain client name: these sites ask for no contact, so no name, project or address goes to them
 START, END = "2023-10-01", "2027-12-31"
 NOW = datetime.now(ET)                  # reset once the build holds its lock (main), so one build uses one clock
 TODAY = NOW.date()
@@ -83,8 +83,38 @@ KALSHI = [
 ]
 KALSHI_BASE = "https://api.elections.kalshi.com/trade-api/v2/"
 
+# The agencies' own dates for the first quarter of 2027, read on 22 Dec 2026: that evening FRED's release/dates listed nothing
+# after 31 Dec for any report, and a look on 4 Jan would have been told "no tier-1 release in the next 7 days" with the jobs
+# report due on the 8th. A date here is used only until its day has passed, and gives way to a day FRED lists within NEAR_DAYS
+# of it (unlisted); live.log names each report whose coming days differ (disputed). bls.gov/schedule/2027,
+# bea.gov/news/schedule/next-year, census.gov/economic-indicators/calendar-listview.html,
+# federalreserve.gov/releases/g17/release_dates.htm; all but JOLTS (not on it) agree with OMB's "Schedule of Release Dates for
+# Principal Federal Economic Indicators for 2027", and Kalshi's closes agree on January's jobs report, CPI, GDP, JOLTS and
+# retail sales. Not here: ADP and Michigan (no official page could be read).
+AGENCY_READ, NEAR_DAYS = "22 Dec 2026", 10
+AGENCY_SPAN = ("2027-01-01", "2027-03-31")        # the days they cover
+AGENCY_DATES = {
+    "nfp": ("bls.gov", ("2027-01-08", "2027-02-05", "2027-03-05")),
+    "cpi": ("bls.gov", ("2027-01-13", "2027-02-11", "2027-03-10")),
+    "ppi": ("bls.gov", ("2027-01-14", "2027-02-12", "2027-03-12")),
+    "jolts": ("bls.gov", ("2027-01-05", "2027-02-02", "2027-03-09", "2027-03-30")),
+    "eci": ("bls.gov", ("2027-01-29",)),
+    "gdp": ("bea.gov", ("2027-01-28", "2027-02-25", "2027-03-31")),
+    "pce": ("bea.gov", ("2027-01-28", "2027-02-25", "2027-03-31")),
+    "retail": ("census.gov", ("2027-01-15", "2027-02-17", "2027-03-16")),
+    "housing_starts": ("census.gov", ("2027-01-20", "2027-02-18", "2027-03-17")),
+    "new_home_sales": ("census.gov", ("2027-01-27", "2027-02-24", "2027-03-23")),
+    "indpro": ("federalreserve.gov", ("2027-01-15", "2027-02-17", "2027-03-15")),
+}
+CLAIMS_AHEAD = 35             # days of weekly jobless claims to list by their rule when FRED lists none yet
+
 # Rows checked by hand against the agency's own release (bea.gov, 18 Oct 2026). main() applies them after every build,
 # so a rebuild keeps them: the release day and time ET, marked verified, with time_uncertain and date_conflict cleared.
+# An entry also settles the days of a report of RELEASES, where live.log says of FRED and the agency "check which is right". One line:
+#     "2027-02-05_cpi": ("2027-02-11", "08:30", "where it was read"),      it comes on 11 Feb and not on the 5th
+#     "2027-02-05_cpi": None,                                              it does not come on 5 Feb
+#     "2027-02-11_cpi": ("2027-02-11", "08:30", "where it was read"),      it comes on 11 Feb too; a report that moved takes the first form
+# The looks read the built file, so build it again after that: live.py --job macro.
 OVERRIDES = {
     "2025-12-05_pce": ("2025-12-05", "10:00", "bea.gov Personal Income and Outlays, September 2025: 'EMBARGOED UNTIL "
                                               "RELEASE AT 10:00 a.m. EST, Friday, December 5, 2025'"),
@@ -105,9 +135,13 @@ OVERRIDES = {
 
 def apply_overrides(events):
     """Set the hand-checked rows (OVERRIDES) in place; returns the ids applied."""
-    done = []
+    done, rows, ids = [], {}, {e.get("id") for e in events}
+    for i, o in OVERRIDES.items():
+        if o:                                    # it sets the row of the day it gives; where there is none, the row it names moves there
+            new = f"{o[0]}_{i[11:]}"
+            rows[new if new in ids else i] = o
     for e in events:
-        o = OVERRIDES.get(e.get("id"))
+        o = rows.get(e.get("id"))
         if o is None:
             continue
         day, hhmm, src = o
@@ -120,6 +154,13 @@ def apply_overrides(events):
         done.append(e["id"])
     events.sort(key=lambda e: (e["datetime_et"], e["key"]))
     return done
+
+
+def by_hand(key):
+    """What OVERRIDES settles of a report's days: ({day taken out}, {day put in: where it was read})."""
+    hand = {i[:10]: o for i, o in OVERRIDES.items() if i[11:] == key}
+    put = {o[0]: o[2] for o in hand.values() if o}
+    return set(hand) - set(put), put
 
 # ---------------------------------------------------------------- http helpers
 
@@ -350,6 +391,72 @@ def transform(v, ref, how, freq):
     return round((cur / prev - 1) * 100, 3)
 
 
+def federal_holidays():
+    from pandas.tseries.holiday import USFederalHolidayCalendar
+    return set(USFederalHolidayCalendar().holidays("2023-01-01", "2028-01-31").date)
+
+
+def coming(days, came):
+    """Those of `days` still ahead: after today, or today with nothing posted yet (came, as in unlisted)."""
+    return [d for d in map(date.fromisoformat, sorted(days)) if d > TODAY or (d == TODAY and came(d) is None)]
+
+
+def unlisted(key, dates, came=lambda d: True):
+    """{date: where it comes from} for the releases of `key` from today on that FRED's `dates` do not list yet: those a person put
+    in (OVERRIDES), the agency's own (AGENCY_DATES), and for the weekly claims their rule (Thursday; the Wednesday before a Thursday
+    that is a federal holiday: true of all 163 rows from Oct 2023 to Dec 2026 but 8 Jan 2025, moved for a day of mourning).
+    An agency's date gives way to a coming day of FRED's within NEAR_DAYS of it (moved by days) and to a day within NEAR_DAYS
+    before it on which the report came out (early), but not to one settled by hand or another of its own. One that FRED's list
+    passes over for a later day stays, and disputed names it: the later day can be the report moved by weeks (it then stands
+    twice until a person settles it), but also a day that only revises, or February listed before January (review, 22 Dec 2026:
+    with only CPI's revision day of 5 Feb listed, a look on 12 Jan would have read "no tier-1 release in the next 7 days").
+    came(day) of a listed day up to today: True if it brought a new period, False if it only revised old ones (CPI's seasonal
+    factors, 9 Feb 2024, four days before the report: that is not the report), None if nothing was posted."""
+    off, put = by_hand(key)
+    out = {d: src for d, src in put.items() if d >= TODAY.isoformat() and d not in dates}
+    agency, days = AGENCY_DATES.get(key, ("", ()))
+    own = set(put) if off & set(days) else set(put) - set(dates)    # a day FRED lists too stays FRED's, unless one of the agency's is out
+    dates = (set(dates) - off) | set(put)
+    listed = [date.fromisoformat(d) for d in dates]
+    if key != "claims":
+        near, other = timedelta(days=NEAR_DAYS), dates - set(days) - own
+        ahead, passed = coming(other, came), [x for x in map(date.fromisoformat, other) if x <= TODAY]
+        for d in map(date.fromisoformat, sorted(set(days) - off)):
+            if d < TODAY or d in listed or any(abs(d - x) <= near for x in ahead):
+                continue
+            if not any(timedelta(0) <= d - x <= near and came(x) for x in passed):
+                out[d.isoformat()] = f"{agency} schedule, read {AGENCY_READ}; not on FRED's list"
+        return out
+    hol, near = federal_holidays(), 3
+    for k in range(CLAIMS_AHEAD + 1):
+        d = TODAY + timedelta(days=k)
+        if ((d.weekday() == 3 and d not in hol) or (d.weekday() == 2 and d + timedelta(days=1) in hol)) and all(
+                abs((d - x).days) > near for x in listed) and d.isoformat() not in off:
+            out[d.isoformat()] = "rule: every Thursday, the Wednesday before when it is a federal holiday; FRED lists none yet"
+    return out
+
+
+def disputed(key, name, dates, came=lambda d: True):
+    """What FRED's coming days for a report say against the agency's own, for live.log (a person has to look: nothing here can tell a
+    report that moved from a day that only revises); None if they agree, a person's word (OVERRIDES) taken for the agency's. Named
+    are the agency's days that FRED lacks while it lists one after them, or one near them that the agency lacks, and FRED's days
+    that the agency lacks, but not housing starts' second day of each month (the permits revised: 34 of its 71 days through 22 Dec
+    2026 brought no headline figure)."""
+    if key not in AGENCY_DATES:
+        return None
+    (off, put), near = by_hand(key), timedelta(days=NEAR_DAYS)
+    fred, agency = coming(set(dates) - off, came), set(AGENCY_DATES[key][1]) | set(put)
+    gone = [d for d in coming(agency - off - set(put), came)
+            if d not in fred and any(x >= (d if x.isoformat() in agency else d - near) for x in fred)]
+    odd = [x for x in fred if key != "housing_starts" and x.isoformat() not in agency
+           and AGENCY_SPAN[0] <= x.isoformat() <= AGENCY_SPAN[1]]
+    shown = odd or fred[:3]
+    text = lambda days: ", ".join(f"{d.day} {d:%b}" for d in days)
+    if gone:
+        return f"{name}: the agency says {text(gone)}, FRED lists {'only ' if shown == fred else ''}{text(shown)}: check which is right"
+    return f"{name}: FRED lists {text(odd)}, the agency does not: check which is right" if odd else None
+
+
 def fred_events():
     events, report = [], {}
     for key, name, rid, t, agency, tier, check, specs in RELEASES:
@@ -363,7 +470,15 @@ def fred_events():
             got = set(fred.get("series/vintagedates", series_id=c, realtime_start="2023-09-01")["vintage_dates"])
             vd |= got
             vd0 = got if c == check else vd0
-        rep = dict(fred_release_id=rid, fred_dates=len(dates), dropped_no_headline_update=[], added_from_vintages=[])
+
+        def came(d, c=check, posted=vd, any_estimate=key == "gdp"):      # GDP's second and third estimates are reports too
+            if d.isoformat() not in posted:
+                return None
+            now, before = asof(c, d), asof(c, d - timedelta(days=1))
+            return any_estimate or (bool(now) and max(now) not in before)
+        n_fred, own, differ = len(dates), unlisted(key, dates, came), disputed(key, name, dates, came)
+        dates = sorted((set(dates) - by_hand(key)[0]) | set(own))
+        rep = dict(fred_release_id=rid, fred_dates=n_fred, dropped_no_headline_update=[], added_from_vintages=[])
         # a release dated today counts once FRED has posted its headline series itself today (ML2.2: before, today's
         # release stayed "scheduled" in the evening build, so its values reached the tape two sessions late, not one).
         # GDP: a vintage of GDPC1 or GDP alone doesn't count, or the build could show the last quarter's growth rate.
@@ -413,7 +528,7 @@ def fred_events():
             events.append(dict(key=key, name=name, tier=tier, date=d, time_et=t, datetime_et=et_iso(dd, t), status="scheduled",
                                reference_period=None, first_release=None, expectation=None,
                                time_check={"method": f"conventional {t} ET ({agency})"},
-                               source={"dates": f"FRED release_id {rid} release/dates (scheduled)"}))
+                               source={"dates": own.get(d) or f"FRED release_id {rid} release/dates (scheduled)"}))
         lu = fred.get("series", series_id=check)["seriess"][0]["last_updated"]      # e.g. "2026-10-14 08:08:29-05"
         lu_et = datetime.strptime(lu[:19], "%Y-%m-%d %H:%M:%S").replace(
             tzinfo=timezone(timedelta(hours=int(lu[19:])))).astimezone(ET)
@@ -423,6 +538,10 @@ def fred_events():
                 e["time_check"]["fred_posted_et"] = lu_et.strftime("%H:%M")
                 e["time_check"]["fred_posted_consistent"] = 0 <= lag <= 120
         rep.update(released=len(keep) - len(rep.get("today_incomplete", [])), scheduled=len(fut), latest_fred_post_et=lu_et.isoformat())
+        if own:
+            rep["dates_not_from_fred"] = sorted(own)
+        if differ:
+            rep["disputed"] = differ
         report[key] = rep
         print(f"  {key}: {len(keep)} released, {len(fut)} scheduled, dropped {len(rep['dropped_no_headline_update'])},"
               f" added {len(rep['added_from_vintages'])}", flush=True)
@@ -430,21 +549,24 @@ def fred_events():
 
 
 def ism_events():
-    """ISM is not on FRED (licence). Manufacturing PMI: 1st business day, Services: 3rd business day, 10:00 ET (rule)."""
+    """ISM is not on FRED (licence). Manufacturing PMI: 1st business day, Services: 3rd business day, 10:00 ET (rule); in
+    January the 2nd and the 4th. ISM's own releases of December's reports: 3 and 5 Jan 2024, 3 and 7 Jan 2025, 5 and 7 Jan 2026
+    (prnewswire.com); Kalshi closes KXISMPMI-26DEC on 5 Jan 2027. Through 22 Dec 2026 these rows had January's 1st and 3rd,
+    and none after December 2026."""
     import pandas as pd
-    from pandas.tseries.holiday import USFederalHolidayCalendar
-    hol = set(USFederalHolidayCalendar().holidays("2023-01-01", "2027-01-31").date)
+    hol = federal_holidays()
     out = []
-    m = date(2023, 10, 1)
-    while m <= date(2026, 12, 1):
+    m = date.fromisoformat(START).replace(day=1)
+    while m.isoformat() <= END:
         bdays = [d.date() for d in pd.date_range(m, m + timedelta(days=10)) if d.weekday() < 5 and d.date() not in hol]
-        for key, name, k in (("ism_mfg", "ISM Manufacturing PMI", 0), ("ism_services", "ISM Services PMI", 2)):
+        jan = int(m.month == 1)
+        for key, name, k in (("ism_mfg", "ISM Manufacturing PMI", 0 + jan), ("ism_services", "ISM Services PMI", 2 + jan)):
             d = bdays[k]
             out.append(dict(key=key, name=name, tier=2, date=d.isoformat(), time_et="10:00", datetime_et=et_iso(d, "10:00"),
                             status="released" if _out(d, 10) else "scheduled", reference_period=None, first_release=None,
                             expectation=None, time_check={"method": "conventional 10:00 ET (ISM)"},
-                            source={"dates": "rule: ISM Manufacturing 1st, Services 3rd business day (federal holidays skipped);"
-                                             " not on FRED"}))
+                            source={"dates": "rule: ISM Manufacturing 1st, Services 3rd business day, in January 2nd and 4th "
+                                             "(federal holidays skipped); not on FRED"}))
         m = date(m.year + (m.month == 12), m.month % 12 + 1, 1)
     return out
 

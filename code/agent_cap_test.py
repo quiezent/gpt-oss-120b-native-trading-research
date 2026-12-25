@@ -190,11 +190,12 @@ check("(a) a result larger than what is left: cut at a line break, then the cut 
       and cut.endswith("\n" + agent.CUT_LINE + "\n(research call 1 of 12)") and set(cut.split("\n")[:-2]) == {"line of text"}
       and max(len(p) for p in prompts) <= agent.CONTEXT - agent.SUBMIT_ROOM, (len(prompts[-1]), cut[-60:], trace[-1]))
 
-# (b) checks on a prompt that starts at 27,700 tokens (the 90th percentile at the final turn)
+# (b) checks on a prompt that starts at 27,450 tokens and the check's description (27,700, the 90th percentile at the final turn, until
+# the description grew on 23 Dec 2026: from there a second check of this size no longer fits)
 served = []
 big_check = lambda args: served.append(1) or (lines(1500), True, None)
-call, trace = look(27700, [CHECK1, CHECK1, CHECK1], checker=big_check)
-check("(b) three checks asked from 27,700 tokens: those that leave the reserve run, then the submit is opened; a decision",
+call, trace = look(27450, [CHECK1, CHECK1, CHECK1], checker=big_check)
+check("(b) three checks asked from 27,450 tokens: those that leave the reserve run, then the submit is opened; a decision",
       call and call["notes"] == "forced" and len(served) == 2 and any(t.get("note") for t in trace) and trace[-1]["tool"] == "submit",
       [(t.get("tool"), t.get("note"), str(t.get("result", ""))[:40]) for t in trace])
 served.clear()

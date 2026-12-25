@@ -51,10 +51,15 @@ RESIDUE_SAID = set()             # days that line was logged
 
 def detect(gw, symbol):
     """[(ex_date YYYYMMDD, dividend a share, raw close before)] in the lookback, from the adjusted/raw close ratio."""
+    # Jan 2027 build: a session that has not closed has an unfinished bar, and its raw and adjusted closes are read seconds
+    # apart, so the price's move between the reads was booked as a dividend (MRVL, 9 Dec 2026, a run at 09:58). That bar
+    # waits for a run after its close. The time is taken before the reads.
+    now = paper._now()
+    unfinished = now.strftime("%Y%m%d") if (now.hour, now.minute) < paper._close(now.date()) else None
     bars = lambda what: {str(b["date"])[:8]: b["close"] for b in
                          gw.bars(symbol, duration=LOOKBACK, bar_size="1 day", what=what, rth=True) if b.get("close")}
     raw, adj = bars("TRADES"), bars("ADJUSTED_LAST")
-    ds = sorted(set(raw) & set(adj))
+    ds = sorted((set(raw) & set(adj)) - {unfinished})
     f = {d: adj[d] / raw[d] for d in ds}
     return [(b, raw[a] * (1 - f[a] / f[b]), raw[a]) for a, b in zip(ds, ds[1:]) if abs(f[a] / f[b] - 1) > 1e-4]
 

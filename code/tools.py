@@ -18,6 +18,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import close_only as co
+from ml_research import edgar_fetch as ef
 
 ET = ZoneInfo("America/New_York")
 LISTS = Path(__file__).resolve().parent / "lists"
@@ -139,7 +140,7 @@ _SHRINK_BY = ", by the in-session grouping," if co.PRICE else ""
 _SHRINK_MKT = "a MKT (other than with tif OPG)" if co.PRICE else "a MKT"     # co.shrink cuts a no-group leg last; tif OPG
                                                                            # has both groups and is cut newest first (5 Dec)
 CLOSE_DESC_V2 = ("close_only true marks an order meant only to close. An order without it is an ordinary order: it can "
-                 "open, add to or reverse a position. A close_only order is sent only if your position in that symbol, "
+                 "open, add to or reverse a position. Any order type can carry it, STP and TRAIL included; a close_only stop at the broker triggers and fills as any stop does. A close_only order is sent only if your position in that symbol, "
                  "counting fills so far, is on the other side and covers it beside your other close_only orders there that "
                  + (_SAME_PRICE if co.PRICE else _SAME_GROUPS) + " If not, and an order of yours there with the "
                  "opposite action, not close_only, is working (one listed earlier in the same submit counts, one later "
@@ -372,6 +373,7 @@ def stats_symbols(syms):
     return asked[:MAX_STATS], asked[MAX_STATS:]
 
 
+@ef.in_look()       # every sleeve's research calls come through here: none waits out a block of the SEC's site
 def run(gw, name, args, ml_tool=None, sleeve_value=None, look=None, book=None):
     """Execute one research tool; returns text. Errors come back as text, verbatim. ml_tool: the sleeve's forecast tool
     version (ml_tools.py); sleeve_value (the sleeve's value in its state) and look (a key that is the same for every call

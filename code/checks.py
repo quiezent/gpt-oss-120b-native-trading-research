@@ -27,16 +27,16 @@ WHATIF_TIMEOUT = 10.0   # s, whatif_many's own default
 
 # The description shown to the model: the spec's text with the checker's frozen corrections of 15 Nov (facts only).
 _CHECK_BODY = (
-    "IBKR's what-if for the orders you give; nothing is placed. Give up to 20 orders exactly as for submit. For each order: "
+    "IBKR's what-if for the orders you give; nothing is placed. Give orders exactly as for submit. A check runs IBKR's what-if on at most the first 20 of them; a submit has no such limit. For each order: "
     "IBKR's own figures for the whole paper account if it filled (initial margin after, equity with loan after, commission or "
-    "IBKR's range) and IBKR's error text when it gives one (201: initial margin after would exceed equity with loan after, and IBKR "
-    "refuses such an order); the order's value as a multiple of your sleeve's value; what it does to your sleeve's position "
+    "IBKR's range) and IBKR's error text when it gives one (201: IBKR would reject the order as the account stands at the check; any text after the code is IBKR's own reason, and its text 'a minimum of 15 orders working on either the buy or sell side' means its limit of 15 orders at the broker on one side of a symbol, counted over the whole account); "
+    "the order's value as a multiple of your sleeve's value; what it does to your sleeve's position "
     # the Researcher's clause (WORDS_FINAL, 1 Dec 2026), with close_only v2.1 only: with the switch off the check says neither
     + ("(for a close_only order: whether your position covers it at the check, and any order it could be held for) "
        if co.V2 else "") +
     "and to the account's net position in that symbol (all sleeves together, with resting orders on the same side counted as filled, as IBKR "
     "counts them); for TRAIL, the trail in dollars. IBKR's what-if checks each order alone, and prices margin at its own last "
-    "price, which can differ from your delayed quote. The all-orders line is computed here from IBKR's figures, not by IBKR, and "
+    "price, which can differ from your delayed quote. A check does not see your submit's cancels, which a submit sends before its orders: an order still at the broker at the check is in IBKR's count of 15 and among the resting orders the check counts, even one your submit would cancel. The all-orders line is computed here from IBKR's figures, not by IBKR, and "
     "leaves out orders that lower initial margin. From 15:50 ET IBKR requires SMA not to be negative: SMA falls by half the value "
     "of each opening trade, long or short, rises by half of each closing trade, and is never below equity with loan minus half "
     "of gross. IBKR's documented rule: when excess liquidity is below zero it can close positions in the account. It did so "
@@ -89,7 +89,11 @@ def cap_text(checked):
     return CAP_TEXT if checked >= MAX_CHECKS else (f"check limit reached ({MAX_TRIES} calls this look, {checked} of {MAX_CHECKS} "
                                                    "counted); no further check is run this look.")
 EMPTY_TEXT = "No orders given; the account's figures above are all this check returns."
-REFUSAL = "IBKR error 201 (this order alone against the whole account's margin; what-if, nothing was sent): "
+REFUSAL = "IBKR error 201 (what-if; nothing was placed): "
+# The second line of a check whose call also names orders to cancel (the Trading Model Researcher's words, 23 Dec 2026). 30 Nov to
+# 22 Dec: 258 of 1,000 gpt-oss looks with a check named some (368 of 1,359 calls), 233 of them then cancelled all of the last
+# list, and the check passed over it without a word. The Claude sleeves' tool takes the orders only: no such list gets here.
+CANCEL_LIST = "check_orders takes orders only: the cancel list in this call was not read, and it changes nothing this check counts."
 # IBKR sends its price-band warning (about 70 words) with every limit-order what-if, whatever the size: one line a check
 BAND_KEY = "away from the reference price"
 BAND_HEAD = "IBKR's price-band notice, sent with every limit-order what-if (not about this order's size): "
@@ -777,15 +781,27 @@ def unwrap(args):
     with "place" is the call, and a value that is a non-empty list of objects is the call's place. 16 Nov 2026, the gpt-oss
     dry looks: the first check of each was wrapped under the start of the place field's own description, as {"Orders to
     check": {"place": [...]}} (14 Nov) or {"Orders to check": [...]} (15 Nov, which cost that look a 1,760-token turn).
-    Nothing else is repaired (two keys, an inner object without "place", an empty list or a list of anything but objects).
+    23 Dec 2026: also with other keys beside it, when one key that says "new", "check" or "place" holds a non-empty list of
+    objects: {"New orders": [...], "cancel": [refs]} got only an error in 30 calls from 30 Nov to 22 Dec, each one of the
+    look's four tries. The other keys stay as they are. Nothing else is repaired (an inner object without "place", an empty
+    list, a list of anything but objects, two lists of objects, orders to keep or to cancel).
     Both the gpt-oss path and the MCP path come through check(); the trace keeps the call as the model wrote it."""
-    if isinstance(args, dict) and "place" not in args and len(args) == 1:
-        inner = next(iter(args.values()))
+    if isinstance(args, dict) and "place" not in args:
+        inner = next(iter(args.values())) if len(args) == 1 else None
         if isinstance(inner, dict) and "place" in inner:
             return inner
-        if isinstance(inner, list) and inner and all(isinstance(o, dict) for o in inner):
-            return {"place": inner}
+        says = lambda k, *words: any(w in str(k).lower() for w in words)
+        orders = [k for k, v in args.items() if isinstance(v, list) and v and all(isinstance(o, dict) for o in v)
+                  and (says(k, "new", "check", "place") or not says(k, "cancel"))]
+        if len(orders) == 1 and (len(args) == 1 or says(orders[0], "new", "check", "place")):
+            return {"place" if k == orders[0] else k: v for k, v in args.items()}
     return args
+
+
+def names_cancels(args):
+    """Whether an unwrapped check call also names orders to cancel, under any key that speaks of cancels ("cancel" in 361
+    recorded calls, "Cancel" in 6, "Refs to cancel" in 1)."""
+    return any("cancel" in str(k).lower() and isinstance(v, list) and v for k, v in args.items())
 
 
 def check(link, args, ctx, now=None, log=None, quotes=None):
@@ -805,7 +821,10 @@ def check(link, args, ctx, now=None, log=None, quotes=None):
     for attempt in (0, 1):
         gen = link.gen
         try:
-            return _check(link, place, ctx, now, say, retry=attempt > 0, quotes=quotes)
+            text, counted, raw = _check(link, place, ctx, now, say, retry=attempt > 0, quotes=quotes)
+            if counted and names_cancels(args):     # under the head: a result cut to fit keeps its first lines, and the
+                text = text.replace("\n", "\n" + CANCEL_LIST + "\n", 1)      # sleeve's limit line stays the last one
+            return text, counted, raw
         except _Lost as lost:
             e = lost.e
             if attempt == 0 and _conn(e):

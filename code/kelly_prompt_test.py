@@ -32,20 +32,14 @@ before = importlib.util.module_from_spec(spec)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 spec.loader.exec_module(before)
 
-# 30 Nov 2026 (the Researcher): both market-table legends say an ETF's beta is not shrunk. The one change to the system
-# text since b1ecd35: the old text must hold the old legend exactly once, and nothing else may differ.
-BETA_OLD = "beta = 60-session beta to SPY, shrunk one third toward 1"
-BETA_NEW = "beta = 60-session beta to SPY (a stock's is shrunk one third toward 1; an ETF's is not)"
-
-
-def legend(s):
-    return s.replace(BETA_OLD, BETA_NEW) if isinstance(s, str) and s.count(BETA_OLD) == 1 else None
+# What the Researcher has corrected in the system text since the older commit (text_since.py): nothing else may differ.
+from text_since import now as legend  # noqa: E402
 
 
 day = date(2026, 11, 9)
 same = all(trader.live_system(size, day, ml=ml, news=news) == legend(before.live_system(size, day, ml=ml, news=news))
            for size in (30000, 100000) for ml in (False, True) for news in (False, True))
-check("off: byte-identical to the code before the change, the beta legend aside (8 cases)", same)
+check("off: byte-identical to the code before the change, the Researcher's corrections since aside (8 cases)", same)
 
 on = trader.live_system(30000, day, ml=True, kelly=True)
 off = trader.live_system(30000, day, ml=True)

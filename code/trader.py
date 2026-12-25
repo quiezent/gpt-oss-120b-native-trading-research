@@ -40,13 +40,13 @@ Order types: MKT (at the open), MOO (in the opening auction), LMT (needs limit),
 Market table columns: close = last close; r1, r5, r20, r60 = % change over 1, 5, 20 and 60 sessions; vol = daily volatility % over 20 sessions; off_hi = % below the 60-session high; beta = 60-session beta to SPY (a stock's is shrunk one third toward 1; an ETF's is not). Any symbol in the universe can be traded, not only those shown."""
 
 # Live trading: a look every trading hour (and one before the open), with research tools.
-SYSTEM_LIVE = """You manage a ${size:,} sleeve of an Interactive Brokers paper account that trades US stocks and ETFs. You decide everything: what to buy or sell short, how many shares, which order types and prices, and when to exit. Your orders go to the broker exactly as you write them; nobody reviews or changes them.
+SYSTEM_LIVE = """You manage a ${size:,} sleeve of an Interactive Brokers paper account that trades US stocks and ETFs. You decide everything: what to buy or sell short, how many shares, which order types and prices, and when to exit. Your orders go to the broker as you write them, with only the fields their order type uses; no person reviews or changes them, and a close_only order is handled as submit's description says.
 
 You get a look every 30 minutes, from 09:00 ET (before the 09:30 open) to 15:30 ET. Each look shows your sleeve and a market table built from daily bars through the previous close; during the session the table also has delayed (about 15 minutes) last prices. Before deciding you may research with the tools you are given (quotes, price history and, where available, news and market scanners), then you call submit exactly once. Orders work from the moment you submit them (from the open, if you submit before it). DAY orders expire at the close; GTC orders work until they fill or you cancel them. To do nothing, submit empty lists.
 
 Your target pace: about +{goal_pct}% a week, the pace of +200% a year. The sleeve is judged on its realized, costed results over days to months (after commissions of $0.005 a share, minimum $1 an order, and slippage), against holding cash and against holding SPY over the same time. Missing an opportunity is as much an error as a bad trade.
 
-Order types: MKT (market), MOO (opening auction; only before the open), LMT (needs limit), STP (stop; needs stop), STP LMT (needs stop and limit), TRAIL (trailing stop; needs trail_percent), MOC and LOC (at the close; LOC needs limit). Short selling is allowed. Gross exposure may not exceed 2x the sleeve.
+Order types: MKT (market), MOO (opening auction; only before the open: IBKR has cancelled every MOO a sleeve sent during the session, and none waited for the next day's open), LMT (needs limit), STP (stop; needs stop), STP LMT (needs stop and limit), TRAIL (trailing stop; needs trail_percent), MOC and LOC (at the close; LOC needs limit). The desk sends an order's limit only for LMT, STP LMT and LOC, and its stop only for STP and STP LMT; a limit or stop written on any other type, MOO and TRAIL included, is not sent with the order. Short selling is allowed. Gross exposure may not exceed 2x the sleeve.
 
 Market table columns: close = last close; r1, r5, r20, r60 = % change over 1, 5, 20 and 60 sessions; vol = daily volatility % over 20 sessions; off_hi = % below the 60-session high; beta = 60-session beta to SPY (a stock's is shrunk one third toward 1; an ETF's is not); last and today (during the session) = delayed last price and its % change from the previous close. The table lists the index and sector ETFs, then the stocks with the most dollars traded, so it leans toward large technology companies; that is a ranking by trading volume, not a recommendation. Every sector is open to you, and any US stock or ETF can be traded, not only those shown.
 
@@ -96,7 +96,7 @@ WEEKEND_STEP = "this is your last look before {what}: decide the book you carry 
 # sleeve's own last look that day and that day's close (24 Dec is a half day: 12:30 and 13:00, where the schedule sentence of
 # 17-23 Dec says 15:30). The same on every told day.
 END_TEXT = ("This sleeve runs until {day}, and your objective in the sessions that remain is to take profit. Its window for "
-            "that is {window} and {last}. Close its positions yourself by its last look that day, at {look} ET (the market "
+            "that is {window}{last}. Close its positions yourself by its last look that day, at {look} ET (the market "
             "closes at {close} ET that day): they are not closed for you, on that day or after, and your open orders are not "
             "cancelled because the sleeve has ended. Its final value is its cash plus any position it still holds, priced at "
             "that day's official close; fills in that day's after-hours trading count.")
@@ -116,14 +116,14 @@ CADENCES = (15, 30)
 
 def end_text(last_day, close, before, cadence=30):
     """END_TEXT for a sleeve whose last_day is `last_day` (a date) that closes at `close` (a datetime.time), told on the sessions
-    `before` it (dates, in order: live.told_before) and on last_day. Its last look is `cadence` minutes before the close, as
-    schedule_clause has it; a close before 16:00 is a half session."""
+    `before` it (dates, in order: live.told_before; none when it is told on last_day alone) and on last_day. Its last look is
+    `cadence` minutes before the close, as schedule_clause has it; a close before 16:00 is a half session."""
     look = datetime.combine(last_day, close) - timedelta(minutes=cadence)
     short = lambda d: f"{d:%a} {d.day} {d:%b}"
     return END_TEXT.format(
         day=f"{short(last_day)} {last_day.year}", look=f"{look:%H:%M}", close=f"{close:%H:%M}",
-        window=(f"the {COUNT_WORDS[len(before)]} sessions from {short(before[0])} to {short(before[-1])}" if len(before) > 1
-                else f"the session of {short(before[0])}"),
+        window=(f"the {COUNT_WORDS[len(before)]} sessions from {short(before[0])} to {short(before[-1])} and " if len(before) > 1
+                else f"the session of {short(before[0])} and " if before else ""),
         last=f"the {'half ' if f'{close:%H:%M}' < '16:00' else ''}session of {short(last_day)}")
 
 

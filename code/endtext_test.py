@@ -205,6 +205,20 @@ _n, live.END_NOTICE_SESSIONS = live.END_NOTICE_SESSIONS, 4
 check("a notice of four sessions would read 'the three sessions from Mon 21 Dec to Wed 23 Dec': the count is not typed in",
       "the three sessions from Mon 21 Dec to Wed 23 Dec and the half session of Thu 24 Dec." in _text(_d24), _text(_d24)[:260])
 live.END_NOTICE_SESSIONS = _n
+
+# the notice per sleeve (sleeves.json "end_notice", 22 Dec 2026): 6 where none is given; 1 is the last day alone
+_ld = live.date(2027, 1, 29)
+_of = lambda v: {"last_day": _ld.isoformat(), **({} if v is None else {"end_notice": v})}
+for _v, _want in ((None, 6), (6, 6), (2, 2), (1, 1), (10, 10), (0, 6), (11, 6), (True, 6), ("2", 6), (2.0, 6)):
+    _days = [x for x in (_ld - live.timedelta(days=k) for k in range(40, -1, -1)) if live.trading_day(x) and live.end_told(_of(_v), x)]
+    check(f"end_notice {_v!r}: told on {_want} sessions, the last day counted, and the paragraph's window is those before it",
+          len(_days) == _want and _days[-1] == _ld and _days[:-1] == live.told_before(_ld, live.end_notice_of(_of(_v))), _days)
+    check(f"end_notice {_v!r}: a value that is not used is said at the look, no other", any("end_notice" in m for m in live.switch_bad(_of(_v))) == (_v is not None and live.end_notice_of(_of(_v)) is not _v))
+_say = lambda n: trader.end_text(_ld, live.close_time(_ld), live.told_before(_ld, n))
+check("the window by notice: five sessions and the day; the session before and the day; the day alone",
+      "Its window for that is the five sessions from Fri 22 Jan to Thu 28 Jan and the session of Fri 29 Jan. " in _say(6)
+      and "Its window for that is the session of Thu 28 Jan and the session of Fri 29 Jan. " in _say(2)
+      and "Its window for that is the session of Fri 29 Jan. " in _say(1), [_say(n)[:190] for n in (6, 2, 1)])
 END15 = _text(_d24, 15)
 check("and the sleeve's own last look: 12:45 at a 15-minute cadence", END15 == WORDS.replace("12:30", "12:45"), END15)
 LDL = trader.LAST_DAY_LINE

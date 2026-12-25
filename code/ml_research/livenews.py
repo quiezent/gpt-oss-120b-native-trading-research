@@ -24,6 +24,8 @@ if str(ROOT) not in sys.path:
 EDGAR = ROOT / "data" / "edgar"
 LIVE = EDGAR / "live"
 NEW_FROM = "2026-09-01"            # submissions rows from here on are checked against the archive (events.live does the same)
+# a draft of 22 Dec 2026: the Trading Model Researcher has the last word on it
+NOT_READ = "This filing's text could not be read from the SEC's site just now; the items above are what it covers."
 _SEEN = {}                          # accession -> filing dict, for article() of filings found live
 _COMP = None
 
@@ -68,8 +70,8 @@ def edgar_rows(sym, now=None):
 
 def news(gw, sym, limit):
     """(rows, note): the gateway's headlines merged with the company's 8-K rows, newest first, at most `limit`."""
-    from ml_research import simnews as sn
-    rows = gw.news(sym, limit=limit)
+    from ml_research import events, simnews as sn
+    rows = gw.news(sym, providers=events.NEWS_PROVIDERS, limit=limit)
     try:
         ed, notes = edgar_rows(sym)
     except Exception as e:                                  # noqa: BLE001 - never fail the tool over EDGAR
@@ -126,6 +128,8 @@ def edgar_text(acc):
                               idx=LIVE / "index", text=LIVE / "text")
             if m.get("status") == "ok":
                 body = (LIVE / "text" / f"{acc}.txt").read_text(encoding="utf-8")
+            elif m.get("status") != "no_doc":               # refused, not answered or not there; no_doc: the index names none
+                body = NOT_READ
         except Exception as e:                              # noqa: BLE001
             body = f"Filing text unavailable ({type(e).__name__}); the items above are what it covers."
     return sn.edgar_article(f, body)

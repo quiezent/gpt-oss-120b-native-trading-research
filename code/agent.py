@@ -97,10 +97,32 @@ MIN_REASON = 600
 FINAL_LINE = False
 
 
-def final_words(has_check):
-    """What a limit line says when it opens the submit (FINAL_LINE): facts about the loop, nothing about the decision."""
+def final_words(has_check, asks=False):
+    """What a limit line says when it opens the submit (FINAL_LINE): facts about the loop, nothing about the decision. asks: the
+    look can still ask once about that submit (LOOK_FIXES), so the line does not say that it ends the look (the Researcher, 22 Dec)."""
     return ("no more tool calls are run in this look" + (", check_orders included" if has_check else "")
-            + ". Your next message is the submit call; it ends the look.")
+            + ". Your next message is the submit call" + ("." if asks else "; it ends the look."))
+
+
+# Decisions that did not reach the desk (22 Dec 2026; for January, off until live.py turns it on). Counted on December's
+# 3,014 gpt-oss looks, 30 Nov to 22 Dec:
+# 1. 8 whole decisions of Candidate 4's two sleeves (444 looks) were final messages that ended in <|call|> in place of
+#    <|return|>: refused for that token and asked for again; of their 66 orders 26 did not come back as written (14 of the
+#    26 at 15:30 on 8 Dec).
+#    parse_any(whole=True) reads a closing message that is, as a whole, one call, however it ends (whole_call). A heading over it
+#    must announce the decision (announces): main reads one of up to 20 characters whatever it says, "Not final:" too.
+# 2. 21 of the 249 submits the loop opened with reasoning first were empty; in 20 of them the reasoning ends by asking for
+#    another tool, and in 7 a check not run had just listed 5 to 15 orders. An empty opened submit is asked about once
+#    (EMPTY_ASK); the next one is taken as written, an empty one too.
+# 3. After a turn dropped for its length 9 of 27 submits were empty: the sleeve read neither its call nor that its next
+#    message was the submit. The call is now kept without its reasoning (it would have fitted in 26 of the 27), answered
+#    as a call not run is.
+# Of the 21, 17 were on the sleeves with 32,768 tokens and the forecast tool (778 looks), 1 unchosen on the 131,072 ones
+# (1,592 looks). The words are the Trading Model Researcher's (22 Dec, draft: reviewed with January's text).
+LOOK_FIXES = False
+EMPTY_ASK = ("That submit held no order and no cancel, so nothing was sent or cancelled. No tool runs again in this look. "
+             "Your next message is the submit call again and is taken as written; an empty one then stands.")
+REASON_LEFT_OUT = "Your reasoning before that call was too long to keep and is not shown above."
 EST_RESEARCH, EST_CHECK, EST_CHECK_ORDER = 1500, 300, 110    # estimated result tokens: a research call; a check, + per order
 EST_LIMIT = 50          # + per LMT in a check: the line for a limit past the last trade (checks._past, 16 Dec; about 46)
 EST_OWN_LIMIT = 150     # + a check's exposure-limit line (own_limit.check_block, 18 Nov; about 120 tokens), only for a
@@ -121,9 +143,77 @@ SEG = trader.SEG
 _COMMENT = re.compile(r'"(?:\\.|[^"\\])*(?:"|\Z)|//[^\n]*|/\*.*?(?:\*/|\Z)', re.S)
 
 
-def loads(body):
+_ONE_STRING = re.compile(r'\s*"[^"\n]*",?\s*')      # a ref alone on its line, before a comment
+# A comment at a ref is a label when all it does is name the order: an order word, the order's symbol or one of the phrases in it,
+# and nothing else but such words, prices and small words. Any other one is asked about: the words that keep an order can't be
+# listed (the review of 22 Dec 2026: past a list of 60 of them "// NVDA stop good", "// trailing stop in force" and 80 more of 101
+# comments still cancelled the stop they keep).
+_ORDER_WORDS = frozenset("buy sell stop stops stp trail trailing limit limits lmt order orders exit exits entry entries mkt market moo moc loc day gtc "
+                         "long short share shares position positions protective loss old existing current irrelevant cancel".split())
+_SMALL_WORDS = frozenset("a an the of at on for from to by with".split())          # not "in": in force, in place, in position
+_PHRASES = re.compile(r"\b(?:no longer needed|will be replaced|replaced by close order|refs of open orders to cancel)\b", re.I)
+# "cancel at 170", "cancel stop on exit" and "exit on 1/8" say when, not which; "stop on" and "cancel no longer needed" keep the order
+_CANCEL_WHEN = re.compile(r"\bcancel\s+(?:at|on|for|from|to|by|with|no longer)\b|\bno longer needed to cancel\b|"
+                          r"\b(?:on|at|by)\s+(?:the\s+)?(?:exit|entry|day)\b|\bon\s+\d|\d/\d|\bon\W*$", re.I)
+_LABEL_PART = re.compile(r"\d+:\d+|[@$]?\d[\d.,]*%?|\w+|[^\w\s]")                    # 15:30 is a time, no price
+_PRICE = re.compile(r"[@$]?\d[\d.,]*%?")
+_MARKS = frozenset("()[],.;:/@$%-\u2010\u2011\u2012\u2013\u2014")
+_OPEN_ORDER = re.compile(r"^ +(tt-\S+) (.+?) (?:BUY|SELL) ", re.M)     # an open order in the look's state (trader.py): ref, symbol
+
+
+def _label(comment, own=None):
+    """own: the symbols of the orders the comment stands at. None: not known; then one word of up to five capitals passes for the symbol,
+    beside an order word or a phrase ("// GOOD" alone is no label)."""
+    text, phrases = _PHRASES.subn(" ", comment.strip("/* \t\r\n"))
+    words = {w for w in _LABEL_PART.findall(text) if not (w in _MARKS or _PRICE.fullmatch(w) or w.lower() in _SMALL_WORDS and w != "ON")}      # ON is also a symbol
+    names = {w for w in words if w.lower() not in _ORDER_WORDS}
+    if own is None:
+        own = {w for w in names if len(names) == 1 and (phrases or words - names) and re.fullmatch("[A-Z]{1,5}", w)}
+    return bool(phrases or words) and names <= own and not _CANCEL_WHEN.search(comment)
+
+
+def _at_refs(body, orders):
+    """{where a comment starts: the symbols it may name, None if not known} for the comments of a "cancel" list with a ref in it, from
+    the lines right above its key to its closing bracket. A comment speaks of the ref before it on its line, else of the next one,
+    else of the last; one above the key, of any. orders: as in loads."""
+    toks, out = [(m.start(), m.end(), m.group(0)) for m in _COMMENT.finditer(body)], {}
+    gap = lambda k: body[toks[k - 1][1]:toks[k][0]]                 # what stands between a string or comment and the one before it
+    own = lambda refs: {w for r in refs for w in (orders or {}).get(r, "").split()} or None
+    for i, (_, _, t) in enumerate(toks):
+        if t != '"cancel"':
+            continue
+        k, refs, notes = i + 1, [], []
+        while k < len(toks) and toks[k][2] != t and not gap(k).strip(" \t\r\n,:["):
+            if toks[k][2][0] == '"':
+                refs.append(toks[k][2].strip('"'))
+            else:
+                notes.append((toks[k][0], len(refs) - ("\n" not in gap(k))))
+            k += 1
+        if any(r.startswith("tt-") for r in refs):
+            out.update((at, own([refs[min(n, len(refs) - 1)]])) for at, n in notes)
+            every = own(refs)
+            while i and toks[i - 1][2][0] == "/" and not gap(i).strip():
+                i -= 1
+                out[toks[i][0]] = every
+    return out
+
+
+def loads(body, beside=False, last=False, orders=None, closing=False):
     """json.loads, and where that fails the same text without its comments, when every comment is a label: alone on its
-    line or lines, with no question mark and no "..." (16 Dec 2026). On disk from October to 11 December, 10 whole calls
+    line or lines, with no question mark and no "..." (16 Dec 2026). beside: also a comment after a ref that has its line to
+    itself (22 Dec: 58 of the 59 such comments in closing messages since October name the order and no more); and then every
+    comment at the refs of a "cancel" list, on a line of its own too, must be a _label, on the look's last try as well: under
+    the last ref or over the list's key it was thrown away unread and the orders it keeps were cancelled. Beside an order or
+    a number a comment refuses the call: it can take the order back ("// optional").
+    orders: {ref: symbol} of the look's open orders: a label may name no other symbol than its ref's (two of the 58 do: cand3d-ml,
+    21 Dec 09:00, "cancel the existing trailing-stop sell on CCL" beside the ref of NTSK's stop; asked again, it gave CCL's). A ref
+    that is not in it stands for no open order, so there the words alone decide, as they do without it.
+    last: the look has no other try, so a question in a comment alone on its lines does not refuse the call either (cand3d-ml,
+    17 Dec 10:00: 13 lines of reasoning before eight exits, two of them with a question mark, and the look ended with no
+    decision); beside a value it still does (a placeholder), and so does "...", which stands for orders left out.
+    closing: the body of a message that names no recipient (whole_call): a comment away from the refs refuses it whatever it says, as
+    before LOOK_FIXES (else "// DRAFT - not final" over the orders and "// keep the NVDA stop after all" under the list are read past).
+    On disk from October to 11 December, 10 whole calls
     were refused for a comment in their JSON and asked for again, 7 of them submits, and the list that came back could
     differ. Eight carry only labels ("// New short positions") and are read now. The other two are drafts and stay
     refused: cand3b-ml, 9 Dec 13:00, "... we need to decide" beside a cancel of a trailing stop it meant to keep, and
@@ -132,13 +222,18 @@ def loads(body):
     try:
         return json.loads(body)
     except ValueError as e:
-        out, at, found = [], 0, False
+        out, at, found, at_refs = [], 0, False, _at_refs(body, orders) if beside else {}
         for m in _COMMENT.finditer(body):
             t = m.group(0)
             if t.startswith('"'):
                 continue
-            line = body[body.rfind("\n", 0, m.start()) + 1:m.start()] + body[m.end():].split("\n", 1)[0]
-            if line.strip() or "?" in t or "..." in t or "\u2026" in t or (t.startswith("/*") and not t.endswith("*/")):
+            before, after = body[body.rfind("\n", 0, m.start()) + 1:m.start()], body[m.end():].split("\n", 1)[0]
+            alone = not (before + after).strip()
+            if m.start() in at_refs:
+                fits = (alone or (not after.strip() and _ONE_STRING.fullmatch(before))) and _label(t, at_refs[m.start()])
+            else:
+                fits = not closing and alone and (last or "?" not in t)
+            if not fits or "..." in t or "\u2026" in t or (t.startswith("/*") and not t.endswith("*/")):
                 raise
             out.append(body[at:m.start()])
             at, found = m.end(), True
@@ -158,9 +253,31 @@ def is_submit(val):
     return "..." not in val.get("cancel", []) + [val.get("notes")] + [v for o in val["place"] if isinstance(o, dict) for v in o.values()]
 
 
-def submit_in(text):
+_ANNOUNCES = re.compile(r"(?:submit(?: orders?)?|submitted orders?|order submission|orders? submitted|orders? placed)?", re.I)
+
+
+def announces(before):
+    """What stands before a closing message's JSON is nothing, or a heading that says it is the decision, a code fence and * : #
+    aside. Under any other the look is asked again (the review of 22 Dec: the orders under "**Check orders**", "Withdrawn orders:"
+    or "Draft:" would have been sent), as it is when the fence names anything but JSON or the submit (```check_orders). The 11
+    headings on record over a decision that was read are all of these forms, and the 162 fences on record name json or nothing."""
+    fence = r"(?<!`)`+(?:[ \t]*(?i:jsonc?|json5|submit))?\s*$"           # (?<!`): one try a run
+    return bool(_ANNOUNCES.fullmatch(re.sub(fence, "", before).strip("*:# \t\r\n")))
+
+
+def named(val):
+    """The tool that a call written as JSON names in itself, or None; of several names one that is not the submit's, so that a form
+    is the submit only if every name in it says so."""
+    said = [v.get("name") if isinstance(v, dict) else v for v in map(val.get, (
+        "name", "function", "call", "tool", "to", "recipient", "recipient_name", "tool_name", "function_name"))]
+    tools = [v.strip().removeprefix("functions.") for v in said if isinstance(v, str) and v.strip()]
+    return next((v for v in tools if v.lower() != "submit"), "submit" if tools else None)
+
+
+def submit_in(text, fixes=False):
     """The submit's JSON if it is the whole text, give or take a short label and a code fence, else None: with words around it or a
-    second object, a draft or a choice can't be told from a decision, so those turns are re-asked."""
+    second object, a draft or a choice can't be told from a decision, so those turns are re-asked. fixes (LOOK_FIXES): the label
+    must announce the decision, and the JSON name no other tool."""
     found, dec, i = [], json.JSONDecoder(), text.find("{")
     while i >= 0:
         try:
@@ -174,6 +291,8 @@ def submit_in(text):
     if len(found) != 1:
         return None
     val, start, end = found[0]
+    if fixes and not (announces(text[:start]) and (named(val) or "submit") == "submit"):
+        return None
     return val if len(text[:start].strip()) <= 20 and not text[end:].strip(" \t\r\n`") and is_submit(val) else None
 
 
@@ -189,11 +308,40 @@ def unwrap_args(name, args):
     return args
 
 
-def parse_any(tokens, stop_reason, names):
+def whole_call(text, names, ended_call=False, last=False, orders=None):
+    """(tool, arguments) if a closing message that names no recipient is, as a whole, one call; else None (LOOK_FIXES). The
+    text may have a heading that announces the decision and a code fence around the JSON, and labels at the refs it cancels. Either an
+    envelope of two keys, the tool's name under any key of named and its {...} under "arguments" or "args", or the
+    submit's own form, which names no other tool. ended_call: the message ended in <|call|>, so it may be a check without its
+    name: then only a form with "notes" is the submit (all 8 on record have them; of 2,103 recorded checks 570 hold "cancel",
+    3 of them "notes"), and one that does not name the submit holds its three keys and no other ("status": "draft")."""
+    i, j = text.find("{"), text.rfind("}")
+    if i < 0 or not announces(text[:i]) or text[j + 1:].strip(" \t\r\n`"):
+        return None
+    try:
+        val = loads(text[i:j + 1], beside=True, last=last, orders=orders, closing=True)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(val, dict):
+        return None
+    tool = named(val)
+    args = next((val[k] for k in ("arguments", "args") if isinstance(val.get(k), dict)), None)
+    if len(val) == 2 and tool is not None and args is not None:
+        return (tool, args) if tool in names and (tool != "submit" or is_submit(args)) else None
+    if (tool or "submit") == "submit" and "submit" in names and is_submit(val) and (
+            not ended_call or "notes" in val and (tool or set(val) == {"place", "cancel", "notes"})):
+        return "submit", val
+    return None
+
+
+def parse_any(tokens, stop_reason, names, whole=False, last=False, orders=None):
     """('TOOL', name, args) | ('FINAL', None, text) | ('MALFORMED', None, reason). A closing turn that holds the model's decision is
     that decision, however it ended: of the 8 prose turns from 26 Oct to 2 Nov, 3 were whole calls ending in <|return|> and 4
-    answers holding the submit's JSON (3 of them little else). Rewriting them with no reasoning turn changed 4 of those 7 decisions."""
-    tok = trader.tokenizer()
+    answers holding the submit's JSON (3 of them little else). Rewriting them with no reasoning turn changed 4 of those 7
+    decisions. whole (LOOK_FIXES): a closing message with no recipient that is one whole call is that call, whichever token ends it.
+    It must be the turn's only message besides its reasoning, and a heading over it must announce the decision. last and orders
+    (with whole): the look has no other try, and its open orders (loads)."""
+    tok, fixes = trader.tokenizer(), whole
     if str(stop_reason).split(".")[-1].lower() != "stop" or not tokens or tokens[-1] not in (trader.CALL, trader.RET):
         return "MALFORMED", None, "output ended without a tool call"
     segs = tok.decode(tokens).split("<|start|>assistant")
@@ -205,20 +353,30 @@ def parse_any(tokens, stop_reason, names):
         if k < len(segs) - 1:
             if m["term"] != "<|end|>" or rc:
                 return "MALFORMED", None, "a call before the end"
-            continue
+            whole = whole and m["ch"] == "analysis"       # a message before the last one that is not reasoning: calls written one
+            continue                                      # after another as if they had run (5 turns of three sleeves in December, 3 with
+                                                          # results the model made up; one ended in a submit): read as before, refused
         if m["term"] == "<|call|>" or rc:
             name = (rc or "").removeprefix("functions.")
+            if whole and not rc and m["ch"] != "analysis":
+                got = whole_call(m["body"], names, ended_call=True, last=last, orders=orders)
+                if got:
+                    return ("TOOL", *got)
             if name not in names:
                 return "MALFORMED", None, f"call to undeclared tool {rc!r}"
             try:
-                args = loads(m["body"])
+                args = loads(m["body"], beside=whole, last=last, orders=orders)
             except (ValueError, RecursionError) as e:
                 return "MALFORMED", None, f"bad JSON: {e}"
             args = unwrap_args(name, args)
             if name == "submit" and not is_submit(args):   # e.g. orders under another key (21 Oct, rl3-ml): told nothing, it would be an empty hold
                 return "MALFORMED", None, "submit arguments malformed"
             return "TOOL", name, args
-        decision = submit_in(m["body"]) if m["ch"] != "analysis" and "submit" in names else None
+        decision = submit_in(m["body"], fixes) if m["ch"] != "analysis" and "submit" in names else None
+        if not decision and whole and m["ch"] != "analysis":
+            got = whole_call(m["body"], names, last=last, orders=orders)
+            if got:
+                return ("TOOL", *got)
         return ("TOOL", "submit", decision) if decision else ("FINAL", None, m["body"])
     return "MALFORMED", None, "empty"
 
@@ -247,6 +405,15 @@ def END_TOKEN():
     """<|end|>'s id (200007), from the tokenizer: the reasoning phase's only stop."""
     (end,) = trader.tokenizer().encode("<|end|>", add_special_tokens=False)
     return end
+
+
+def _own_call(tokens):
+    """A turn's last segment, the call itself, without the reasoning before it (LOOK_FIXES); None if the turn is that call alone."""
+    role = list(trader.tokenizer().encode("<|start|>assistant", add_special_tokens=False))
+    for i in range(len(tokens) - len(role), -1, -1):
+        if tokens[i:i + len(role)] == role:
+            return tokens[i + len(role):]
+    return None
 
 
 def _reasoning(tokens):
@@ -344,8 +511,17 @@ def _fit_text(name, body, left, counter=None, submit_room=None):
 
 def gptoss_look(sc, gw, system, state_text, current_date, research_specs, effort, seed=None, renew=None, ml_tool=None,
                 lock=None, submit_tool=None, sleeve_value=None, look=None, checker=None, forced_reasoning=None,
-                forced_mode=None, final_line=None, max_calls=None, context=None, book=None, submit_room=None):
-    """submit_room: what the look keeps for its decision in place of SUBMIT_ROOM (room_for, 16 Dec); None, the default, is
+                forced_mode=None, final_line=None, max_calls=None, context=None, book=None, submit_room=None, fixes=None):
+    """fixes (None: LOOK_FIXES, off): the three changes of 22 Dec 2026 described there.
+    - A closing message that is one whole call is read as that call.
+    - A submit the loop opened that holds no order and no cancel is answered with EMPTY_ASK and opened again (trace: "reask":
+      "empty"). It is the look's one question: a look asks about a missing price or about an empty submit, whichever comes
+      first, and takes the next submit as written, as both texts say. The empty turn stays in the prompt if the next one then
+      still has room to reason and to decide, else its call alone does ("reasoning_kept" says which); with no room for either
+      it is taken as written.
+    - A turn dropped for its length keeps its call, without the reasoning before it, when that leaves the decision its room:
+      the model reads REASON_LEFT_OUT, then the line of a call not run (trace: "dropped", "kept_call": true, "result").
+    submit_room: what the look keeps for its decision in place of SUBMIT_ROOM (room_for, 16 Dec); None, the default, is
     SUBMIT_ROOM. book: ML5's book for the forecast tool's book line (live.book_for), passed to tools.run with each research call;
     None for every other version. lock: held around each research call (live.py runs the gpt-oss sleeves side by side on one client-10
     connection, and the tool modules keep caches); None runs them as before. submit_tool: the sleeve's submit form (None:
@@ -430,6 +606,8 @@ def gptoss_look(sc, gw, system, state_text, current_date, research_specs, effort
     KEEP = SUBMIT_ROOM if submit_room is None else max(SUBMIT_ROOM, int(submit_room))     # this look's SUBMIT_ROOM
     reason_first, notes_first = mode == "reasoning", mode == "notes"
     final = FINAL_LINE if final_line is None else bool(final_line)
+    fix = LOOK_FIXES if fixes is None else bool(fixes)
+    orders = dict(_OPEN_ORDER.findall(state_text)) if fix else None       # which order a ref in its cancel list stands for (loads)
     held = lock if lock is not None else contextlib.nullcontext()
     r = GptOssRenderer(trader.tokenizer(), use_system_prompt=True, reasoning_effort=effort, current_date=current_date)
     specs = research_specs + ([checks.spec_for(submit_tool)] if checker else []) + [submit_tool or trader.TOOL_LIVE]
@@ -453,6 +631,7 @@ def gptoss_look(sc, gw, system, state_text, current_date, research_specs, effort
     # every turn after the force is the submit. Without a checker (fd95e2a's arithmetic): 12 research calls, one told, one
     # malformed, then the step that sets the force, then at most 2 forced tries = 17; with one: 4 checks run and 1
     # answered with the limit more = 22. The missing-price re-ask (17 Nov) can take one more step, once a look: 18 and 23.
+    # The question about an empty submit (fixes) is that same one step: a look asks once, whichever comes first.
     for step in range(limit + 6 + (checks.MAX_TRIES + 1 if checker else 0)):
         room = CTX - len(prompt) - len(force)
         if not force and room < RESERVE:  # too little room for a free turn and then a decision: open the submit here
@@ -514,7 +693,7 @@ def gptoss_look(sc, gw, system, state_text, current_date, research_specs, effort
         toks = head + list(seq.tokens)
         prefill += len(prompt) + len(head)
         sampled += len(seq.tokens)
-        kind, name, val = parse_any(toks, seq.stop_reason, names)
+        kind, name, val = parse_any(toks, seq.stop_reason, names, **({"whole": True, "last": bad >= 2, "orders": orders} if fix else {}))
         said = trader.tokenizer().decode(toks)            # the reasoning and call, in full: week 3 is the next replay set
         extra = {"reasoned": reasoned} if reasoned else {"opened": opened} if opened else {}
         n_toks = len(seq.tokens) + spent                  # the step's sampled tokens, both phases (a discarded one too)
@@ -531,6 +710,20 @@ def gptoss_look(sc, gw, system, state_text, current_date, research_specs, effort
             continue                               # re-ask at the same point, with a reasoning turn (as the daily loop re-asks malformed output)
         if name == "submit":
             val.setdefault("cancel", [])
+            if fix and force and reasked is None and not val["place"] and not val["cancel"]:   # the loop opened it: it is empty
+                res_toks = tool_result_tokens(name, EMPTY_ASK)
+                left = CTX - len(prompt) - len(res_toks) - len(SUBMIT_OPEN())      # for the turn that is kept and the next submit
+                again = reason_first and bad < 2 and not cut_call                  # the next one reasons first, given the room
+                need = KEEP + (MIN_REASON + len(ANALYSIS_OPEN()) + len(REASON_GLUE()) if again else 0)     # the book's own room: a
+                # close of the whole book is what the next submit may hold (the review of 22 Dec: 9 of 241 looks lost it at 1,500)
+                bare = force + list(seq.tokens) if reasoned else toks              # the call without the reasoning before it
+                kept = toks if left - len(toks) >= need else bare if left - len(bare) >= SUBMIT_ROOM else None
+                if kept is not None:                               # else it is taken as written, as before
+                    reasked = val
+                    trace.append({"step": step, "reask": "empty", "args": val, "result": EMPTY_ASK,
+                                  "reasoning_kept": kept is toks, "tokens": n_toks, "said": said, **extra})
+                    prompt = prompt + kept[:-1] + [trader.CALL] + res_toks
+                    continue
             lack = tools.missing_prices(val.get("place"))
             if lack and reasked is None:      # Clayton, 16 Nov: "Yes, build it": an order of a type that needs a price field
                 out = tools.missing_text(lack)                    # without it is asked about once, naming the field
@@ -545,6 +738,22 @@ def gptoss_look(sc, gw, system, state_text, current_date, research_specs, effort
             trace.append({"step": step, "tool": "submit", "tokens": n_toks, "said": said, **extra})
             return val, trace, prefill, sampled
         left = CTX - len(prompt) - len(toks)          # what the context has left after this turn
+        if fix and free and left < KEEP:  # a turn too long to keep: its call is kept without its reasoning, and answered as a
+            bare = _own_call(toks)        # call not run is, when that leaves the decision its room; else it is dropped, below
+            if bare:
+                n_left = CTX - len(prompt) - len(bare)
+                out = (f"{REASON_LEFT_OUT} No {'check' if name == 'check_orders' else 'research call'} is run: that turn left too "
+                       f"little room for it; {n_left} tokens are left now.")      # not "nearly full": a third can be free
+                if final:
+                    out += " N" + final_words(bool(checker), fix)[1:]
+                res_toks = tool_result_tokens(name, out)
+                if n_left - len(res_toks) - len(SUBMIT_OPEN()) >= KEEP:
+                    trace.append({"step": step, "room": room, "left": left, "dropped": name, "kept_call": True, "args": val,
+                                  "result": out, "tokens": len(seq.tokens), "said": said,
+                                  "note": "turn left too little room for the decision: its reasoning left out, submit opened"})
+                    force = SUBMIT_OPEN()
+                    prompt = prompt + bare[:-1] + [trader.CALL] + res_toks
+                    continue
         if free and left < KEEP:          # a tool-call turn that leaves too little for the decision (16 Nov): dropped, not
             trace.append({"step": step, "room": room, "left": left, "dropped": name, "args": val, "tokens": len(seq.tokens),
                           "said": said, "note": "turn left too little room for the decision: dropped, submit opened"})
@@ -556,7 +765,7 @@ def gptoss_look(sc, gw, system, state_text, current_date, research_specs, effort
             out = (f"context nearly full ({left} tokens left); no "     # not counted, and the submit is opened next
                    + ("check is run" if name == "check_orders" else "research call is run"))
             if final:                     # the same fact as the limit lines' final words (the Researcher, 17 Nov: base-ml
-                out += "; " + final_words(bool(checker))   # Mon 14:00 and Tue 11:30 read it as "try again" and sent an
+                out += "; " + final_words(bool(checker), fix)   # Mon 14:00 and Tue 11:30 read it as "try again" and sent an
             force = SUBMIT_OPEN()                           # empty or a "test" decision); with the switch on only
             trace.append({"step": step, "tool": name, "args": val, "result": out, "tokens": len(seq.tokens), "said": said})
             prompt = prompt + toks[:-1] + [trader.CALL] + tool_result_tokens(name, out)   # the framework's line: whole
@@ -571,7 +780,7 @@ def gptoss_look(sc, gw, system, state_text, current_date, research_specs, effort
                     if told:
                         force = SUBMIT_OPEN()
                         if final:         # the line that opens the submit says what is true from here on
-                            out = checks.cap_text(checked).rstrip(".") + "; " + final_words(False)
+                            out = checks.cap_text(checked).rstrip(".") + "; " + final_words(False, fix)
                     told = True
             else:
                 own = True
@@ -592,7 +801,7 @@ def gptoss_look(sc, gw, system, state_text, current_date, research_specs, effort
             if told:                      # another call after that: open the submit call, as for prose
                 force = SUBMIT_OPEN()
                 if final:                 # the line that opens the submit says what is true from here on
-                    out = f"research limit reached ({limit} calls): " + final_words(bool(checker))
+                    out = f"research limit reached ({limit} calls): " + final_words(bool(checker), fix)
             told = True
             res_toks = tool_result_tokens(name, out)             # the framework's line: whole
         else:                             # the count: week 2, 135 of 276 gpt-oss looks reached the cap, never told it

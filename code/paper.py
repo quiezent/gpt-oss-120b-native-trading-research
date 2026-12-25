@@ -161,7 +161,8 @@ def sync_fills(gw):
     known = {}
     for p in ARCHIVE.glob("*/fills.jsonl"):
         for f in read(p):
-            known[f["exec_id"]] = {**f, "commission": f.get("commission", 0.0)}   # archived: never re-append
+            known[f["exec_id"]] = {**f, "commission": f.get("commission") or 0.0}   # archived: never re-append, not even when
+                                                                            # it was archived before its commission came (null)
     for f in read(FILLS):
         known[f["exec_id"]] = f
     recon = {}   # ref -> latest time booked from IBKR's confirmation after the gateway stopped serving it
@@ -1058,9 +1059,31 @@ def late_pass(gw, kind, now=None):
     return row
 
 
+_PAST = {}                              # {an archived orders.jsonl: (its time and size, the refs in it)}
+
+
+def _past_refs():
+    """The refs in the archived weeks' order ledgers, each read once (asked per order, 36 old ones took 20 s of a look)."""
+    out = set()
+    for p in ARCHIVE.glob("*/orders.jsonl"):
+        key = (p.stat().st_mtime_ns, p.stat().st_size)
+        if _PAST.get(p, (None,))[0] != key:
+            _PAST[p] = (key, {r["ref"] for r in read(p) if r.get("ref")})
+        out |= _PAST[p][1]
+    return out
+
+
+def _of_past_week(ref):
+    """Whether an order of this ref is only in an archived week's ledger: placed by the sleeve that had the name before. (A carried
+    sleeve's rows are in both.)"""
+    return ref in _past_refs() and not any(r.get("ref") == ref for r in read(ORDERS))
+
+
 def events_since_last_look(gw, sleeve, commit=True):
     """Fills, and orders IBKR cancelled, rejected or expired, not yet reported to this sleeve's model: those the late
-    pass stashed (LATE) first, then those gw.orders() lists now, each once by perm_id."""
+    pass stashed (LATE) first, then those gw.orders() lists now, each once by perm_id. IBKR lists a day's ended orders until
+    midnight, so after a restart on the day of a first look (a Monday before the open) it still lists the old week's, cancelled
+    by reset_week: those are another sleeve's of the same name and are not told (review, 22 Dec 2026)."""
     state = _read_json(LOOKS, {})
     st = state.setdefault(sleeve, {"reported_exec": [], "reported_orders": []})
     seen_e, seen_o = set(st["reported_exec"]), set(map(str, st["reported_orders"]))
@@ -1084,7 +1107,7 @@ def events_since_last_look(gw, sleeve, commit=True):
         if sleeve_of(o.get("ref")) != sleeve or o.get("status") not in ENDED_EVENT:
             continue
         key = str(o.get("perm_id"))
-        if key in seen_o:
+        if key in seen_o or _of_past_week(o.get("ref")):
             continue
         out.append(ended_line(o))
         st["reported_orders"].append(key)

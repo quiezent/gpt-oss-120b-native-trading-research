@@ -453,7 +453,7 @@ def fake_sample_once(sc, renew, model_input, params, trace, step):
     return types.SimpleNamespace(sequences=[types.SimpleNamespace(tokens=[5], stop_reason="stop")]), sc
 
 
-def fake_parse(toks, stop, names):
+def fake_parse(toks, stop, names, **k):
     if toks and toks[0] == 7:                               # the submit the loop opened
         return ("TOOL", "submit", {"place": [BUY], "cancel": []})
     it = RUNNING.setdefault(who.name, iter([("TOOL", "quote", {"symbols": ["SPY"]})] * 40))
@@ -582,8 +582,8 @@ check("each look's record and research.jsonl row say which forced_mode and final
       and {n: (r.get("forced_mode"), r.get("final_line")) for n, r in research.items()} == want_sw
       and want_sw["reasoner"] == ("reasoning", True) and want_sw["noter"] == ("notes", False), want_sw)
 check("the reasoner's look ran the reasoning phase and the final line; the noter's opened its submit at the notes",
-      "research limit reached (15 calls): no more tool calls are run in this look. Your next message is the submit call; "
-      "it ends the look." in [t.get("result") for t in recs["reasoner"]["trace"]]
+      "research limit reached (15 calls): no more tool calls are run in this look. Your next message is the submit call."
+      in [t.get("result") for t in recs["reasoner"]["trace"]]          # live.LOOK_FIXES: the look may ask once more, so no "ends the look"
       and any("reasoned" in t or "reasoning phase discarded" in str(t.get("note", "")) for t in recs["reasoner"]["trace"])
       and recs["noter"]["trace"][-1].get("opened") == "notes", (recs["reasoner"]["trace"][-2:], recs["noter"]["trace"][-1:]))
 check("a malformed forced_mode or final_line is logged at the look, naming the default kept",

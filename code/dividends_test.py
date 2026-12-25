@@ -6,6 +6,7 @@ import atexit
 import json
 import shutil
 import tempfile
+from datetime import datetime
 from pathlib import Path
 
 import dividends
@@ -356,4 +357,43 @@ log = []
 got = dividends.book_splits(gw, "20261105", log.append)
 ok += [check("two stray names no sleeve holds are not a reset: the split is booked as before",
              [(r["symbol"], r["ratio"]) for r in got] == [("SOXX", 3)] and not any("reset, not split" in l for l in log), (got, log))]
+
+# ---------------------------------------------------------------- a session still open (Jan 2027 build)
+# MRVL, 9 Dec 2026, a run at 09:58: the raw close of the day's unfinished bar was read at 101.00 and the adjusted one seconds
+# later at 101.41, so the 0.41 between them stepped the ratio like a dividend. The last bar counts from its session's close.
+def dv_case(at, days, raw_last, adj_last, div=0.0, ex=None, fresh=True):
+    """dividends.book for a short of 10 M held from days[0], at the ET time `at`: closes of 100.00 but the last bar's, `div` a
+    share ex `ex` (the last day by default) -> (rows booked, the sleeve's notes)."""
+    if fresh:
+        split_case({"a": "m"}, [sfill("a", "M", "SLD", 10, days[0], 1, 100.0)])
+    raw = {d: 100.0 for d in days[:-1]} | {days[-1]: raw_last}
+    adj = {d: 100.0 - (div if d < (ex or days[-1]) else 0.0) for d in days[:-1]} | {days[-1]: adj_last}
+    paper._now = lambda: datetime.strptime(at, "%Y-%m-%d %H:%M").replace(tzinfo=dividends.ET)
+    got = dividends.book(SplitGW({"M": -10}, {"M": {"symbol": "M", "last": raw_last}}, {"M": {"TRADES": raw, "ADJUSTED_LAST": adj}}),
+                         today=at[:10].replace("-", ""), log=[].append)
+    return [(r["ex_date"], r["per_share"], r["amount"]) for r in got], " ".join(notes_of().get("a", []))
+
+
+real_now = paper._now
+W = ["20261204", "20261207", "20261208", "20261209"]
+ok += [check("market open (09:58), the last bar's two reads 0.41 apart: nothing booked, no note", dv_case("2026-12-09 09:58", W, 101.0, 101.41)
+             == ([], "")),
+       check("the same bar once finished (16:15), both reads 101.90: nothing", dv_case("2026-12-09 16:15", W, 101.9, 101.9) == ([], ""))]
+open_, _ = dv_case("2026-12-09 09:58", W, 101.0, 101.41, div=0.5)
+closed, note = dv_case("2026-12-09 16:15", W, 101.9, 101.9, div=0.5, fresh=False)
+ok += [check("a dividend of 0.50 ex that day waits while the market is open, and the 16:15 record books it: 10 x 0.50 charged",
+             open_ == [] and closed == [("20261209", 0.5, -5.0)] and "charged $5.00" in note, (open_, closed)),
+       check("a dividend ex the day before is booked while the market is open: only the unfinished bar waits",
+             dv_case("2026-12-09 09:58", W, 101.0, 101.41, div=0.5, ex="20261208")[0] == [("20261208", 0.5, -5.0)]),
+       check("one minute before the close still waits, the close itself counts",
+             (dv_case("2026-12-09 15:59", W, 101.9, 101.9, div=0.5)[0], dv_case("2026-12-09 16:00", W, 101.9, 101.9, div=0.5)[0])
+             == ([], [("20261209", 0.5, -5.0)]))]
+H = ["20261221", "20261222", "20261223", "20261224"]                 # Thu 24 Dec closes at 13:00
+half = [dv_case(f"2026-12-24 {t}", H, 101.9, 101.9, div=0.5)[0] for t in ("12:59", "13:00", "16:15")]
+ok += [check("a half day: its bar waits at 12:59 and counts from 13:00", half == [[], [("20261224", 0.5, -5.0)], [("20261224", 0.5, -5.0)]], half),
+       check("a half day still open, the two reads 0.41 apart: nothing", dv_case("2026-12-24 12:59", H, 101.0, 101.41) == ([], "")),
+       check("13:00 on the full day before it is mid-session: that bar waits", dv_case("2026-12-23 13:00", H[:3], 101.0, 101.41) == ([], "")),
+       check("07:30 the next trading day: the last bar is the finished session's, booked",
+             dv_case("2026-12-28 07:30", H, 101.9, 101.9, div=0.5)[0] == [("20261224", 0.5, -5.0)])]
+paper._now = real_now
 print("ALL OK" if all(ok) else "FAILED")

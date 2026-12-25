@@ -21,8 +21,10 @@ import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 import requests
@@ -33,7 +35,7 @@ RAW = OUT / "raw"
 SUBS = RAW / "submissions"
 IDX = OUT / "index"
 TEXT = OUT / "text"
-UA = "Trader Training research contact via github.com/quiezent"
+UA = "market-research/1.0"    # a plain client name; the SEC asks automated readers for a contact too: contact() reads it
 SINCE = "2023-09-01"          # keep filings from here (bars start 2023-10-16; a few weeks earlier gives event age)
 TEXT_ITEMS = ("2.02", "7.01", "8.01")
 TEXT_CHARS = 6000
@@ -72,40 +74,86 @@ class Limiter:
 LIM = Limiter(RATE)
 _local = threading.local()
 STATS = {"requests": 0, "retries": 0, "fail": 0}
+DOWN_S = 300                  # seconds a look's reads leave a site alone that did not answer one (in_look)
+_DOWN = {}                    # site -> the time.monotonic() until which they do; one for all threads, as the looks are threads
+
+
+def contact():
+    """The contact given to the SEC and to no other site: the user variable SEC_CONTACT, which Clayton sets himself. It is
+    never written in a file. None when it is not set."""
+    try:
+        from ml_research import keys
+    except ImportError:             # run as a script: this folder is on the path, the project's is not
+        import keys
+    return keys.get("SEC_CONTACT")
 
 
 def session():
     s = getattr(_local, "s", None)
     if s is None:
+        who = contact()
         s = _local.s = requests.Session()
-        s.headers.update({"User-Agent": UA, "Accept-Encoding": "gzip, deflate"})
+        s.headers.update({"User-Agent": f"{UA} {who}" if who else UA, "Accept-Encoding": "gzip, deflate"})
     return s
 
 
+@contextmanager
+def in_look():
+    """The requests of this thread are for a look that is running: two tries, five seconds apart. A site that refuses both or
+    does not answer is then left alone for DOWN_S by every look of this process: their reads of it fail at once; one that works
+    ends that. The other sleeves' research waits for each read, and the ordinary retries take 20 minutes (the review of 22 Dec
+    2026: 164 minutes for a forecast on eight names)."""
+    was, _local.quick = getattr(_local, "quick", False), True
+    try:
+        yield
+    finally:
+        _local.quick = was
+
+
+def down(site):
+    """`site` refused a look's read or did not answer it less than DOWN_S ago."""
+    return time.monotonic() < _DOWN.get(site, 0)
+
+
 def get(url, binary=False):
-    """GET with the shared rate limit; backs off on 429/403/5xx. Returns text/bytes, or None on 404 / give-up."""
-    delay = 10
-    for attempt in range(7):
+    """GET with the shared rate limit; backs off on 429/403/5xx. Returns text/bytes, or None on 404 / give-up. A 403 with no
+    contact set is no passing block: www.sec.gov refuses every reader without one, so it is not tried again."""
+    quick, site = getattr(_local, "quick", False), urlsplit(url).netloc
+    if quick and down(site):
+        return None
+    delay, tries = (5, 2) if quick else (10, 7)
+    no_answer = quick
+    for attempt in range(tries):
+        last = quick and attempt + 1 == tries
         LIM.wait()
         STATS["requests"] += 1
         try:
-            r = session().get(url, timeout=60)
+            r = session().get(url, timeout=(5, 20) if quick else 60)      # 5: a connect waits that long at every address of a site
         except requests.RequestException:
             STATS["retries"] += 1
+            if last:
+                break
             time.sleep(delay)
             delay = min(delay * 2, 300)
             continue
         if r.status_code == 200:
+            if quick:
+                _DOWN.pop(site, None)
             return r.content if binary else r.text
         if r.status_code == 404:
             return None
         if r.status_code in (403, 429) or r.status_code >= 500:
             STATS["retries"] += 1
+            if last or (r.status_code == 403 and not contact()):
+                break
             print(f"  {r.status_code} on {url}; backing off {delay}s", file=sys.stderr, flush=True)
             time.sleep(delay)
             delay = min(delay * 2, 600)
             continue
+        no_answer = False                   # any other code is an answer, about this page
         break
+    if no_answer:
+        _DOWN[site] = time.monotonic() + DOWN_S
     STATS["fail"] += 1
     print(f"  gave up on {url}", file=sys.stderr, flush=True)
     return None

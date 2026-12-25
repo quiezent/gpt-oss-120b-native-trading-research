@@ -23,6 +23,7 @@ def _no_broker(*a, **k):
 
 
 tws.Gateway = _no_broker
+import live  # noqa: E402
 import month_final as mf  # noqa: E402
 import paper  # noqa: E402
 
@@ -133,6 +134,9 @@ def ledgers():
 # ================================================================ dates
 check("the file is named by its month", mf.final_path(DAY).name == "final_december.json")
 check("the window is the six sessions 17-24 Dec", mf.first_told(DAY) == "20261217", mf.first_told(DAY))
+check("with a sleeve's own notice (end_notice): two sessions from the 23rd, one the last day alone, ten over a weekend and a half day",
+      [mf.first_told(DAY, k) for k in (2, 1, 10)] == ["20261223", DAY, "20261211"] and mf.WINDOW == live.END_NOTICE_SESSIONS,
+      [mf.first_told(DAY, k) for k in (2, 1, 10)])
 d = datetime(2026, 12, 24).date()
 check("19 sessions from 30 Nov, 18 from 1 Dec (cand4 was set up Mon 30 Nov 20:12 ET)",
       mf.sessions(mf.first_session(A["start"]), d) == 19 and mf.sessions(mf.first_session("2026-12-01T01:12:16+00:00"), d) == 18
@@ -276,16 +280,22 @@ rc, out = run("--go")
 paper.book = _book
 check("position by position too", rc == 1 and "differ by inf" in out and not mf.final_path(DAY).exists(), out)
 rich()
-(TMP / "live" / "live.log").write_text("\n".join((
+LOGGED = "\n".join((
     "2026-12-04 16:20:00 ET  dividends: OLD bars failed (x)", "2026-12-17 16:20:00 ET  dividends: EEE bars failed (x)",
     "2026-12-23 16:15:40 ET  dividends failed: GatewayError: no", "2026-12-23 16:16:00 ET  POSITION MISMATCH (account, sleeves): EARLIER",
     "2026-12-24 16:15:40 ET  SPLIT SUSPECTED, NOT BOOKED: QQ on 20261224", "2026-12-24 16:15:41 ET  splits: account positions failed (x); no split check",
     "2026-12-24 16:15:42 ET  POSITION MISMATCH (account, sleeves): FIRST", "2026-12-24 20:05:04 ET  POSITION MISMATCH (account, sleeves): LAST",
-    "2026-12-24 16:15:43 ET  dividends: 0 booked")) + "\n")
+    "2026-12-24 16:15:43 ET  dividends: 0 booked")) + "\n"
+(TMP / "live" / "live.log").write_text(LOGGED)
 rc, out = run()
 check("log lines to see first: failed dividends and splits in the window, the last mismatch", rc == 0 and out.count("look at this line") == 5
       and all(w in out for w in ("EEE bars failed", "dividends failed", "SPLIT SUSPECTED", "no split check", "LAST")) and "OLD" not in out
       and "FIRST" not in out and "EARLIER" not in out, out)
+reset(FILLS, {"a": {**A, "end_notice": 1}}, **CL)                     # a failed split is logged once, on its day
+(TMP / "live" / "live.log").write_text(LOGGED)
+rc, out = run()
+check("  and from the same six sessions when a sleeve is told its end on the last day alone", rc == 0 and out.count("look at this line") == 5
+      and "EEE bars failed" in out and "OLD" not in out, out)
 reset([fill("a", "FFF", 10, 30)], FFF="no bar")
 rc, out = run("--go")
 check("a held name with no bar for the day: refused, not valued at another day's close", rc == 1 and "no bar for 20261224" in out, out)

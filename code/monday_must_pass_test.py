@@ -50,14 +50,8 @@ ok = []
 TMP = Path(tempfile.mkdtemp())
 REF = "fd95e2a"
 
-# 30 Nov 2026 (the Researcher): both market-table legends say an ETF's beta is not shrunk. The one change to the system
-# text since the reference commit: the old text must hold the old legend exactly once, and nothing else may differ.
-BETA_OLD = "beta = 60-session beta to SPY, shrunk one third toward 1"
-BETA_NEW = "beta = 60-session beta to SPY (a stock's is shrunk one third toward 1; an ETF's is not)"
-
-
-def legend(s):
-    return s.replace(BETA_OLD, BETA_NEW) if isinstance(s, str) and s.count(BETA_OLD) == 1 else None
+# What the Researcher has corrected in the system text since the older commit (text_since.py): nothing else may differ.
+from text_since import now as legend  # noqa: E402
 
 
 def check(name, good, detail=""):
@@ -219,7 +213,7 @@ def fake_sample_once(sc, renew, model_input, params, trace, step):
     return types.SimpleNamespace(sequences=[types.SimpleNamespace(tokens=[5], stop_reason="stop")]), sc
 
 
-def fake_parse(toks, stop, names):
+def fake_parse(toks, stop, names, **k):
     if toks and toks[0] == 7:                               # a forced submit (not expected here)
         return ("TOOL", "submit", {"place": [], "cancel": []})
     it = RUNNING.setdefault(who.name, iter(SCRIPTS[who.name]))
@@ -442,7 +436,7 @@ day = date(2026, 11, 13)
 sys_new = trader.live_system(90000.0, day, ml=False, kelly=bool(rec.get("kelly_prompt")), max_gross=mg)
 sys_old = old_trader.live_system(90000.0, day, ml=False, kelly=bool(rec.get("kelly_prompt")), max_gross=mg)
 check("A: the system text (the recorded sleeve's terms, and Monday's: no Kelly paragraph, max_gross None) is fd95e2a's, "
-      "the beta legend aside",
+      "the Researcher's corrections since aside",
       sys_new == legend(sys_old) and trader.live_system(90000.0, date(2026, 11, 16), max_gross=None)
       == legend(old_trader.live_system(90000.0, date(2026, 11, 16), max_gross=None)))
 user_new = trader.live_user(new_acct + table_part, goal, memo, steps=steps_new)
@@ -508,8 +502,8 @@ def renderer_input(mod_agent, mod_trader, *a, **k):
 # live.py's call for text A: submit_tool=TOOL_LIVE_PROBS, no checker; fd95e2a's had neither argument
 r_new = renderer_input(agent, trader, sys_new, user_new, "2026-11-13", specs_new, "high", submit_tool=trader.TOOL_LIVE_PROBS,
                        sleeve_value=st["value"], look=("base-90k", "2026-11-13T10:30:00-05:00"), checker=None)
-r_old = renderer_input(old_agent, old_trader, legend(sys_old), user_old, "2026-11-13", specs_old, "high")   # the legend aside
-check("A: everything gptoss_look hands the renderer (options, tools, system, user message) is fd95e2a's, the beta legend aside",
+r_old = renderer_input(old_agent, old_trader, legend(sys_old), user_old, "2026-11-13", specs_old, "high")   # the corrections aside
+check("A: everything gptoss_look hands the renderer (options, tools, system, user message) is fd95e2a's, the Researcher's corrections since aside",
       legend(sys_old) is not None and r_new == r_old and len(r_new) == 3,
       [x[0] for x in r_new])
 

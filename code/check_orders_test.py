@@ -152,8 +152,7 @@ GOLD = {
                      "1. BUY 6348 SPY MKT DAY: value $4,758,461 at the delayed last 749.60 = 52.87x your sleeve's value ($90,000). Your "
                      "sleeve holds no SPY; if it fills, it opens a 6348-share long. Account: net 82 SPY long, no resting SPY buys; to "
                      "IBKR it adds 6348 to that long. IBKR: initial margin after $1,393,470; equity with loan after $1,355,731; no "
-                     "commission given. IBKR error 201 (this order alone against the whole account's margin; what-if, nothing was "
-                     "sent): Order rejected - reason:YOUR ORDER IS NOT ACCEPTED. IN ORDER TO OBTAIN THE DESIRED POSITION YOUR EQUITY "
+                     "commission given. IBKR error 201 (what-if; nothing was placed): Order rejected - reason:YOUR ORDER IS NOT ACCEPTED. IN ORDER TO OBTAIN THE DESIRED POSITION YOUR EQUITY "
                      "WITH LOAN VALUE [1355731.11 USD] MUST EXCEED THE INITIAL MARGIN [1393470.42 USD]",
                      "All orders, computed here (not by IBKR): initial margin $1,393,470; equity with loan $1,355,731.",
                      "(order check 2 of 3)"]),
@@ -494,11 +493,44 @@ check("a wrapped list {\"Orders to check\": [...]} is served and counted as chec
 check("unwrap: the wrapped list and the wrapped object give the same call as the plain one; a plain call is untouched",
       checks.unwrap(LISTED) == {"place": [O3]} and checks.unwrap(WRAPPED) == {"place": [O3]}
       and checks.unwrap({"place": [O3]}) == {"place": [O3]} and agent._estimate("check_orders", LISTED) == agent._estimate("check_orders", {"place": [O3]}))
-bad_shapes = [{"Orders to check": []}, {"Orders to check": ["SPY", "QQQ"]}, {"Orders to check": [O3, "x"]}, {"Orders to check": [O3], "notes": "x"},
-              {"Orders to check": {"place": [O3]}, "notes": "x"}, {"Orders to check": {"orders": [O3]}}, {"Orders to check": "SPY"}]
+bad_shapes = [{"Orders to check": []}, {"Orders to check": ["SPY", "QQQ"]}, {"Orders to check": [O3, "x"]}, {"New orders": [O3], "Other orders": [O3]},
+              {"Orders to check": {"place": [O3]}, "notes": "x"}, {"Orders to check": {"orders": [O3]}}, {"Orders to check": "SPY"},
+              {"cancel": ["tt-x-1"]}, {"cancel": [{"ref": "tt-x-1"}]}, {"Refs to cancel": [{"ref": "tt-x-1"}], "notes": "x"}, {},
+              {"Orders to keep": [O3], "cancel": ["tt-x-1"]}, {"existing_orders": [O3], "cancel": ["tt-x-1"]}, {"positions": [O3], "New orders": []},
+              {"New orders": [O3], "Existing orders": [O3]}, {"Orders to cancel": [O3]}]
 outs = [checks.check(checks.Link(FakeGW([R["R3"]])), a, CTX, now=NOW) for a in bad_shapes]
-check("not repaired: an empty list, a list of anything but objects, two keys, an inner object without place: the error text, not counted",
+check("not repaired: an empty list, a list of anything but objects, two lists of orders, an inner object without place, a list to cancel "
+      "alone, orders to keep or to cancel: the error text, not counted, and no line on the cancel list",
       all(t == "error: give place, a list of orders as for submit; this check did not count." and not c for t, c, _ in outs), outs)
+# 23 Dec 2026: the order list under another name with other keys beside it (30 calls of December got only an error), and the
+# line for a cancel list, which the check does not read (the Trading Model Researcher's words)
+served = lambda a, ctx=CTX, reply="R3": checks.check(checks.Link(FakeGW([R[reply]])), a, ctx, now=NOW)
+SAID = "check_orders takes orders only: the cancel list in this call was not read, and it changes nothing this check counts."
+plain = served({"place": [O3]})[0].split("\n")
+NAMED = [{"New orders": [O3], "cancel": ["tt-x-1", "tt-x-2"]}, {"New orders": [O3], "Cancel": ["tt-x-1"]}, {"cancel": ["tt-x-1"], "new_orders": [O3]},
+         {"New orders": [O3], "Refs to cancel": ["tt-x-1"]}, {"place": [O3], "cancel": ["tt-x-1"]}, {"place": [O3], "cancel": ["tt-x-1"], "notes": "x"},
+         {"Orders to check": {"place": [O3], "cancel": ["tt-x-1"]}}]
+outs = [served(json.loads(json.dumps(a))) for a in NAMED]
+check("orders under another name beside a cancel list are read; a cancel list puts its line under the head, and nothing else changes",
+      all(c and t.split("\n") == plain[:1] + [SAID] + plain[1:] for t, c, _ in outs) and checks.CANCEL_LIST == SAID, [t[:300] for t, _, _ in outs])
+QUIET = [{"place": [O3], "cancel": []}, {"New orders": [O3], "cancel": []}, {"New orders": [O3], "Cancel": [], "notes": "cancel nothing"},
+         {"Orders to check": [O3], "notes": "x"}, {"place": [O3], "notes": "cancel tt-x-1"}]
+outs = [served(json.loads(json.dumps(a))) for a in QUIET]
+check("no cancel list, or an empty one: the check as before, without the line", all(c and t.split("\n") == plain for t, c, _ in outs))
+check("one key that speaks of new orders and of cancels is the call's list", [checks.unwrap({k: [O3]}) for k in ("New orders and cancels", "place_and_cancel")]
+      == [{"place": [O3]}] * 2)
+check("the estimate counts the orders of a list under another name", all(agent._estimate("check_orders", a) == agent._estimate("check_orders", {"place": [O3]})
+      for a in NAMED + QUIET))
+t, c, raw = checks.check(checks.Link(FakeGW()), {"place": [], "cancel": ["tt-x-1"]}, CTX, now=NOW)
+check("an empty place with a cancel list: head, the line, the account, the no-orders line", c and t == "\n".join([HEAD, SAID, BEFORE, checks.EMPTY_TEXT]), t)
+outs = [f({"place": [O3], "cancel": ["tt-x-1"]}) for lab, f in links() if lab != "working"]
+check("a check that did not run says only that", len(outs) == 2 and all(not c and SAID not in t and "did not count" in t for t, c, _ in outs), outs)
+LIM = {**CTX, "own_limit": 3.0, "gross": 1.0, "sleeve": "x"}
+bare, both = served({"place": [O3]}, LIM)[0].split("\n"), served({"place": [O3], "cancel": ["tt-x-1"]}, LIM)[0]
+check("the sleeve's own limit line stays the last one", both.split("\n") == bare[:1] + [SAID] + bare[1:] and bare[-1].startswith(agent.OWN_LIMIT_HEADS), both[-300:])
+room = len(agent.tool_result_tokens("check_orders", "\n".join([HEAD, SAID, agent.CUT_LINE, bare[-1], "(order check 1 of 3)"]))) + len(agent.SUBMIT_OPEN())
+cut = agent._fit_text("check_orders", both, room, "(order check 1 of 3)", submit_room=0)[1].split("\n")
+check("a result cut to fit keeps the head, the line on the cancel list and the limit line", cut == [HEAD, SAID, agent.CUT_LINE, bare[-1], "(order check 1 of 3)"], cut)
 t, c, raw, g = run([dict(O3, p_fill=0.7, p_win=0.6), dict(O1, p_fill=0.5)], [R["R3"], R["R1"]])
 check("the model's own keys (p_fill, p_win) are left out of what is sent", all("p_fill" not in o and "p_win" not in o for o in g.sent[0])
       and c and "not checked" not in t)
@@ -926,13 +958,13 @@ _NEW_END = ("on this account at 15:51 ET on Mon 16 Nov 2026. check_orders: up to
             "when a check did not count), and no more than 4 check_orders calls are run in a look. A check_orders call is not "
             "a research call and does not use one up.")
 check("check_orders' limit sentences (30 Nov): gpt-oss and Inkling (CHECK_SPEC, CHECK_SPEC_OH) read the redraft, whose "
-      "numbers are MAX_CHECKS and MAX_TRIES; the MCP description is the old text but for the close_only clause of 3 Dec; "
+      "numbers are MAX_CHECKS and MAX_TRIES; the MCP description is the old text but for the close_only clause of 3 Dec and the corrections of 23 Dec; "
       "the two share everything before",
       checks.CHECK_DESC.endswith(_NEW_END) and checks.CHECK_DESC_MCP.endswith(_OLD_END)
       and checks.CHECK_DESC[:-len(_NEW_END)] == checks.CHECK_DESC_MCP[:-len(_OLD_END)]
       and checks.CHECK_SPEC["description"] == checks.CHECK_SPEC_OH["description"] == checks.CHECK_DESC
       and (checks.MAX_CHECKS, checks.MAX_TRIES) == (3, 4) and "Up to 3 calls" not in checks.CHECK_DESC
-      and hashlib.sha256(checks.CHECK_DESC_MCP.encode()).hexdigest()[:16] == "d003f98da9eb62d1"   # 81026bf1's CHECK_DESC with
+      and hashlib.sha256(checks.CHECK_DESC_MCP.encode()).hexdigest()[:16] == "922c8554bd5514e5"   # 81026bf1's CHECK_DESC with
       and "your sleeve's position (for a close_only order: whether your position covers it at the check, and any order it "
           "could be held for) and to the account's" in checks.CHECK_DESC_MCP)   # the Researcher's clause (WORDS_FINAL, 1 Dec)
 # every result of a check that did not count says so, as the redraft tells the model ("a result says when a check did not

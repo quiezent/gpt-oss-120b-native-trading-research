@@ -33,14 +33,8 @@ ok = []
 REF = "fd95e2a"
 TMP = Path(tempfile.mkdtemp())
 
-# 30 Nov 2026 (the Researcher): both market-table legends say an ETF's beta is not shrunk. The one change to the system
-# text since the reference commit: the old text must hold the old legend exactly once, and nothing else may differ.
-BETA_OLD = "beta = 60-session beta to SPY, shrunk one third toward 1"
-BETA_NEW = "beta = 60-session beta to SPY (a stock's is shrunk one third toward 1; an ETF's is not)"
-
-
-def legend(s):
-    return s.replace(BETA_OLD, BETA_NEW) if isinstance(s, str) and s.count(BETA_OLD) == 1 else None
+# What the Researcher has corrected in the system text since the older commit (text_since.py): nothing else may differ.
+from text_since import now as legend  # noqa: E402
 
 
 def check(name, good, detail=""):
@@ -131,11 +125,11 @@ class GW:                                                   # research tools on 
     def bars(self, sym, duration, bar_size, what, rth):
         return [{"date": "2026-11-13", "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1}]
 
-    def news(self, sym, limit):
+    def news(self, sym, providers=None, limit=10):
         return [{"time": "2026-11-13T14:00:00Z", "provider": "BRFG", "article_id": "BRFG$1", "headline": "h"}]
 
     def tape(self, seconds=5):
-        return self.news("", 5)
+        return self.news("", limit=5)
 
     def article(self, provider, article_id):
         return {"text": f"body of {provider} {article_id}"}         # the ids asked for show in the result
@@ -209,7 +203,7 @@ sl = json.loads((ROOT / "runs" / "week6_sleeves.json").read_text(encoding="utf-8
 check("week 6: base-90k is the one text-A sleeve, and it has no tool",
       [k for k, m in sl.items() if trader.text_of(m) == "A"] == ["base-90k"] and not sl["base-90k"].get("ml"))
 check("text_of: only \"A\" is A", [trader.text_of(m) for m in ({"text": "A"}, {}, {"text": "B"}, {"text": "a"})] == ["A", "B", "B", "B"])
-check("A: the system prompt ($90,000, no tool, max_gross None) is fd95e2a's, the beta legend aside",
+check("A: the system prompt ($90,000, no tool, max_gross None) is fd95e2a's, the Researcher's corrections since aside",
       trader.live_system(90000, day, max_gross=None) == legend(old_trader.live_system(90000, day, max_gross=None)))
 check("A: the steps line is fd95e2a's", trader.live_steps(False, probs=True) == old_trader.live_steps(False))
 check("A: the submit tool is fd95e2a's TOOL_LIVE", dumps(trader.TOOL_LIVE_PROBS) == dumps(old_trader.TOOL_LIVE)
@@ -332,7 +326,7 @@ run_look(agent, trader, [SUB], GW(), sysA, "STATE", "2026-11-16", tools.availabl
 run_look(old_agent, old_trader, [SUB], GW(), old_trader.live_system(90000, day, max_gross=None), "STATE", "2026-11-16",
          old_tools.available(GW()), "high")
 new_a, old_a = FakeRenderer.seen[0], FakeRenderer.seen[2]
-check("A: the full tool list and system prompt given to the renderer are fd95e2a's, the beta legend aside",
+check("A: the full tool list and system prompt given to the renderer are fd95e2a's, the Researcher's corrections since aside",
       new_a == (old_a[0], legend(old_a[1])),
       f"{len(new_a[0])} vs {len(old_a[0])} characters")
 check("A: the list has the seven research tools and submit", [s["name"] for s in json.loads(new_a[0])]

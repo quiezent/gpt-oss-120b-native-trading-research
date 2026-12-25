@@ -4,7 +4,9 @@
 """
 import csv
 import json
+import sys
 import tempfile
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import carry_record as C
@@ -393,6 +395,240 @@ with tempfile.TemporaryDirectory() as d:
            check("the new columns come after every existing one", C.NIGHT_COLS[-4:] == ["n_outside", "outside_usd", "outside_com_usd",
                  "n_outside_approx"] and rows(Path(d) / "carry-outside" / "nights.csv")[0]["n_outside"] in ("0", "1", "2"))]
 
+    # a day factor from arrival closes across a split (SNDK, 8-for-1 ex 20 Nov 2026: no 30-minute bars, and the arrival
+    # close dated the ex-date, 94.39, was IBKR's split-adjusted close of 19 Nov, so 19 Nov's k came out 0.9999, not 8).
+    # SNK: 8-for-1 ex 5 Nov, data/bars split-adjusted (4 Nov close 99 = raw 792), no 30-minute bars. Arrival closes:
+    # 804 on 4 Nov (raw close of 3 Nov), 99 on 5 Nov (4 Nov's close, split-adjusted), 97 on 6 Nov, 95 on 9 Nov.
+    # 10 bought on 4 Nov at 808 are 80 at the open of 5 Nov: CP 792 / 8 = 99, gap 80 x (98 - 99) = -80.
+    # NSP, no split: the arrival close of 5 Nov (50.5) against 4 Nov's 50: k = 1.01, as before; 10 x (51 x 1.01 - 50.5).
+    # BAD: a split row with no ratio, ex 5 Nov: that day's arrival is not used; 6 Nov's still is.
+    r9 = fresh("split-arrival")
+    daily(r9, "SNK", {"20261103": (100.0, 100.5), "20261104": (101.0, 99.0), "20261105": (98.0, 97.0), "20261106": (96.0, 95.0)})
+    daily(r9, "NSP", {"20261104": (50.0, 50.0), "20261105": (51.0, 52.0)})
+    daily(r9, "BAD", {"20261104": (10.0, 10.0), "20261105": (10.0, 10.0), "20261106": (10.0, 10.0)})
+    wl(r9 / "runs/splits.jsonl", [{"symbol": "SPL", "ex_date": "20261105", "ratio": 3}, {"symbol": "SNK", "ex_date": "20261105", "ratio": 8},
+                                  {"symbol": "BAD", "ex_date": "20261105", "ratio": None}])
+    arr = lambda sym, day, close: {"time": f"{day[:4]}-{day[4:6]}-{day[6:]}T15:00:00+00:00", "sleeve": "a", "ref": f"arr-{sym}-{day}",
+                                   "symbol": sym, "action": "BUY", "quantity": 1, "order_type": "LMT", "limit": 1.0, "tif": "DAY",
+                                   "fields": {}, "arrival": {"bid": close, "ask": close, "last": close, "close": close}}
+    wl(r9 / "runs/orders.jsonl", [arr("SNK", "20261104", 804.0), arr("SNK", "20261105", 99.0), arr("SNK", "20261106", 97.0),
+                                  arr("SNK", "20261109", 95.0), arr("NSP", "20261105", 50.5),
+                                  arr("BAD", "20261105", 1.25), arr("BAD", "20261106", 10.0)])
+    with (r9 / "runs/archive/week1/fills.jsonl").open("a", encoding="utf-8") as f:
+        f.write("".join(json.dumps(x) + "\n" for x in [
+            fill("a", "SNK", "BOT", 10, 808.0, "20261104"), fill("a", "SNK", "SLD", 80, 97.5, "20261105", "11:00:00"),
+            fill("a", "NSP", "BOT", 10, 50.0, "20261104"), fill("a", "NSP", "SLD", 10, 52.0, "20261105", "11:00:00")]))
+    L9 = C.Ledgers(r9)
+    PR9 = C.Prices(L9, C.calendar_of(L9))
+    for sym in ("SNK", "NSP", "BAD"):
+        PR9._load(sym)
+    pr9, _ = C.record(r9, Path(d) / "carry-split-arrival", {"20261105"})
+    P9 = {(r["sleeve"], r["D"], r["sym"]): r for r in pr9}
+    snk, nsp = P9.get(("a", "20261105", "SNK"), {}), P9.get(("a", "20261105", "NSP"), {})
+    ok += [check("an arrival close dated a split's ex-date sets the session before's k with the ratio: 99 x 8 / 99 = 8",
+                 PR9.ks["SNK"] == {"20261103": 8.0, "20261104": 8.0, "20261105": 1.0, "20261106": 1.0}
+                 and PR9.flag["SNK"] == "k_from_arrival" and PR9.raw("SNK", "20261104")[1] == 792.0, sorted(PR9.ks["SNK"].items())),
+           check("the night into the ex-date: 80 shares, close of P 792 / 8 = 99, gap 80 x (98 - 99) = -80",
+                 snk.get("q") == 80 and abs(snk.get("CP", 0) - 99.0) < 1e-9 and abs(snk.get("pnl_gap", 0) + 80.0) < 1e-9
+                 and snk.get("open_src") == "daily_k", (snk.get("q"), snk.get("CP"), snk.get("pnl_gap"))),
+           check("a name with no split: k = arrival close / close of the session before, unchanged; gap 10 x (51.51 - 50.5)",
+                 PR9.ks["NSP"] == {"20261104": 50.5 / 50.0} and abs(nsp.get("CP", 0) - 50.5) < 1e-9
+                 and abs(nsp.get("pnl_gap", 0) - 10.0 * (51.0 * 50.5 / 50.0 - 50.5)) < 1e-9, (PR9.ks["NSP"], nsp.get("pnl_gap"))),
+           check("a split row with no ratio: that arrival is not used, the next day's is",
+                 PR9.ks["BAD"] == {"20261105": 1.0} and PR9._split_ratio("BAD", "20261104", "20261105") is None
+                 and PR9._split_ratio("SNK", "20261105", "20261106") == 1.0, PR9.ks["BAD"])]
+
+    # Jan 2027 build: the same split at recording time (SNDK, 8-for-1 ex Fri 20 Nov 2026). The night into the ex-date is recorded
+    # at the refresh of the next trading day, when the ex-date's own k (from the next day's arrivals) is not there yet: 19
+    # Nov's 8, borrowed for the 20th, opened it at 8 x 90 (-25,038.87 on base-90k-b's 40 short; +173.60 is right). SNX has
+    # SNDK's shape: a short of 5 from 17 Nov, 40 from the 20th: -40 x (90 - 94.375) = +175. LTE's first arrival is after the
+    # ex-date: its k of 1 is borrowed backwards, times 8. NBR, NBA and NBL have no bars at all: 19 Nov's close is the arrival's
+    # and the 09:00 look's of the 20th, the arrival's alone and the look's alone, each split-adjusted: 24 x (91 - 94.5) = -84.
+    # NSN has no split: today's figures, to the last bit.
+    NOV = ["20261117", "20261118", "20261119", "20261120", "20261123", "20261124"]
+    ADJ = dict(zip(NOV, [(101.25, 99.625), (100.625, 97.0), (101.5, 94.375), (90.0, 79.25), (98.5, 87.75), (82.75, 78.0)]))
+    N18 = {"20261117": (40.1, 40.3), "20261118": (40.7, 41.1), "20261119": (41.3, 42.7), "20261120": (43.1, 43.3),
+           "20261123": (43.9, 44.1), "20261124": (44.3, 44.7)}
+    n18 = [fill("a", "SNX", "SLD", 5, 805.0, "20261117"), fill("a", "LTE", "SLD", 5, 805.0, "20261117"),
+           fill("a", "NSN", "BOT", 7, 40.2, "20261117")] + [x for s in ("NBR", "NBA", "NBL") for x in (
+               fill("a", s, "BOT", 3, 760.0, "20261119"), fill("a", s, "SLD", 4, 91.0, "20261120", "09:31:00"))]
+
+    def at(name, last):
+        """The tree as it stood once `last`'s daily bars were in: bars, look records and orders through `last`, no later."""
+        r = Path(d) / name
+        have = [x for x in NOV if x <= last]
+        for put in (daily, bars30):
+            put(r, "SPY", {x: (500.0 + i, 501.0 + i) for i, x in enumerate(NOV) if x in have})
+        for sym, b in (("SNX", ADJ), ("LTE", ADJ), ("NSN", N18)):
+            daily(r, sym, {x: b[x] for x in have})
+        wj(r / "runs/sleeves.json", {"a": {"start_cash": 30000.0, "start": "2026-11-16T12:00:00+00:00", "model": "base"}})
+        wl(r / "runs/fills.jsonl", n18)
+        wl(r / "runs/splits.jsonl", [{"symbol": s, "ex_date": "20261120", "ratio": 8} for s in ("SNX", "LTE", "NBR", "NBA", "NBL")])
+        wl(r / "runs/orders.jsonl", [arr(s, x, c) for s, x, c in (
+            ("SNX", "20261118", 797.0), ("SNX", "20261119", 776.0), ("SNX", "20261120", 94.375), ("SNX", "20261123", 79.25),
+            ("LTE", "20261123", 79.25), ("NBR", "20261120", 94.5), ("NBA", "20261120", 94.5), ("NSN", "20261119", 41.5),
+            ("NSN", "20261124", 44.0)) if x <= last])
+        look(r, "20261120", "a-0900", [("SNX", -40, 94.375), ("LTE", -40, 94.375), ("NBR", 24, 94.5), ("NBL", 24, 94.5), ("NSN", 7, 42.7)], "0900")
+        out = Path(d) / f"carry-{name}"
+        return C.update("2026-11-24", r, out), rows(out / "positions.csv"), rows(out / "nights.csv")
+
+    s_rec, p_rec, n_rec = at("sndk-recording", "20261120")
+    s_all, p_all, n_all = at("sndk-later", "20261124")
+    till = lambda rs, *skip: [x for x in rs if x["D"] <= "20261120" and x.get("sym") not in skip]
+    X = {(x["D"], x["sym"]): x for x in p_rec}
+    f = lambda D, s, c: float(X[(D, s)][c])
+    XL = {(x["D"], x["sym"]): x for x in p_all}
+    ok += [check("the night into a split's ex-date, recorded at 07:30 of the next trading day: -40 x (90 - 94.375) = +175",
+                 (f("20261120", "SNX", "q"), f("20261120", "SNX", "CP"), f("20261120", "SNX", "O"), f("20261120", "SNX", "C"),
+                  f("20261120", "SNX", "pnl_gap")) == (-40, 94.375, 90.0, 79.25, 175.0), (s_rec, X[("20261120", "SNX")]["pnl_gap"])),
+           check("the night before it, as traded: -5 x (812 - 776) = -180", f("20261119", "SNX", "pnl_gap") == -180.0
+                 and f("20261119", "SNX", "CP") == 776.0, X[("20261119", "SNX")]["pnl_gap"]),
+           check("recorded again when every later bar and order is there: the same rows, to the last character",
+                 till(p_rec, "LTE", "NSN") == till(p_all, "LTE", "NSN") and len(till(p_rec, "LTE", "NSN")) == 6, (s_all, len(p_all))),
+           check("the night after the ex-date, from its own k", float(XL[("20261123", "SNX")]["pnl_gap"]) == -40 * (98.5 - 79.25)),
+           check("a k borrowed backwards over the ex-date is multiplied by the ratio: 19 Nov's close 94.375 x 8 / 8, gap +175",
+                 (float(XL[("20261120", "LTE")]["CP"]), float(XL[("20261120", "LTE")]["pnl_gap"])) == (94.375, 175.0)
+                 and float(XL[("20261119", "LTE")]["CP"]) == 776.0, XL[("20261120", "LTE")]["pnl_gap"]),
+           check("no bars at all: the close before the ex-date from its arrival, its 09:00 look or both, un-adjusted: 24 x (91 - 94.5) = -84",
+                 all((f("20261120", s, "q"), f("20261120", s, "CP"), f("20261120", s, "pnl_gap")) == (24, 94.5, -84.0)
+                     and X[("20261120", s)]["close_src"] == "marks" for s in ("NBR", "NBA", "NBL")),
+                 [(s, X[("20261120", s)]["CP"], X[("20261120", s)]["pnl_gap"]) for s in ("NBR", "NBA", "NBL")]),
+           check("a name with no split borrows the nearest day's k as it is (18 Nov's 41.5 / 41.1), to the last bit",
+                 X[("20261120", "NSN")]["CP"] == str(42.7 * (41.5 / 41.1)) and X[("20261120", "NSN")]["O"] == str(43.1 * (41.5 / 41.1)),
+                 (X[("20261120", "NSN")]["CP"], X[("20261120", "NSN")]["O"]))]
+
+    # Jan 2027 build: a dividend's ex-date for names without 30-minute bars (23 Nov to 21 Dec 2026: QYLD, BEP, AMKR, DVY, HDV, SPHB).
+    # IBKR takes the dividend off the daily bars before the ex-date, and off the previous close it gives an order on it. RAW is what
+    # traded, 0.50 a share ex Fri 20 Nov, 10 long from 17 Nov: into the ex-date 10 x (41.30 - 42.00) = -7.00, into the session
+    # before it 10 x (41.20 - 41.00) = +2.00, both recorded the next morning and rebuilt later. DVA has an order every day; DVF only on
+    # 19 Nov (its k is borrowed forwards over the ex-date), DVB only on 24 Nov (backwards), DVN none. DVM and DVL have no bars: 19 Nov's
+    # close is the arrival's (41.50, less the dividend) and the 09:00 look's (42.00, as traded). DV3 has 30-minute bars: 19 Nov's k is
+    # its open's, as before, to the last bit. DVS: 1.00 a share, booked after a 2-for-1 of 23 Nov, so per_share is 0.50 on 20 shares:
+    # 10 x (82.60 - 84.00) = -14.00. SP0: 1 bought at 610, a 2-for-1 ex 20 Nov and no factor at all: 2 x (312 - 618 / 2) = +6.00.
+    RAW = dict(zip(NOV, [(40.0, 40.4), (40.6, 41.0), (41.2, 42.0), (41.3, 41.1), (41.5, 41.9), (42.1, 42.3)]))
+    RAWS = dict(zip(NOV, [(80.0, 80.8), (81.2, 82.0), (82.4, 84.0), (82.6, 82.2), (41.5, 41.9), (42.1, 42.3)]))
+    RAW0 = dict(zip(NOV, [(610.0, 612.0), (614.0, 616.0), (617.0, 618.0), (312.0, 313.0), (314.0, 315.0), (316.0, 317.0)]))
+    DVS = ("DVA", "DVF", "DVB", "DVN", "DV3")
+
+    def ibkr(raw, last, *ex):
+        """The daily bars through `last` as IBKR has them at the next 07:30. ex: (ex-date, split ratio, dividend a share held at the
+        close before it): a split divides the bars before it from its morning on; a dividend, once the ex-date has closed, comes off
+        the bar before it as a whole and off the earlier ones in proportion."""
+        b, nxt = {x: raw[x] for x in raw if x <= last}, min((x for x in NOV if x > last), default=last)
+        for e, m, x in ex:
+            old = sorted(k for k in b if k < e <= nxt)
+            for k in old:
+                off = (lambda v: v - x if k == old[-1] else v * (1 - x / raw[old[-1]][1])) if e <= last else (lambda v: v)
+                b[k] = tuple(off(v) / m for v in b[k])
+        return b
+
+    def dv_at(last):
+        """{(D, name): row} of every night through `last`, from the files, orders and ledger rows there at the next 07:30."""
+        r = Path(d) / f"dividend-{last}"
+        for put in (daily, bars30):
+            put(r, "SPY", {x: (500.0 + i, 501.0 + i) for i, x in enumerate(NOV) if x <= last})
+        for s in DVS:
+            daily(r, s, ibkr(RAW, last, ("20261120", 1, 0.5)))
+        bars30(r, "DV3", {x: v for x, v in RAW.items() if x <= last})
+        daily(r, "DVS", ibkr(RAWS, last, ("20261120", 1, 1.0), ("20261123", 2, 0.0)))
+        daily(r, "SP0", ibkr(RAW0, last, ("20261120", 2, 0.0)))
+        wj(r / "runs/sleeves.json", {"a": {"start_cash": 30000.0, "start": "2026-11-16T12:00:00+00:00", "model": "base"}})
+        wl(r / "runs/fills.jsonl", [fill("a", s, "BOT", 10, 40.0, "20261117") for s in (*DVS, "DVS")] + [fill("a", "SP0", "BOT", 1, 610.0, "20261117")]
+           + [x for s in ("DVM", "DVL") for x in (fill("a", s, "BOT", 10, 41.9, "20261119"), fill("a", s, "SLD", 4, 41.3, "20261120", "09:31:00")) if x["time"][:8] <= last])
+        nxt = min((x for x in NOV if x > last), default=last)
+        wl(r / "runs/splits.jsonl", [x for x in ({"symbol": "SP0", "ex_date": "20261120", "ratio": 2}, {"symbol": "DVS", "ex_date": "20261123", "ratio": 2})
+                                     if x["ex_date"] <= nxt])
+        wl(r / "runs/dividends.jsonl", [{"sleeve": "a", "symbol": s, "ex_date": "20261120", "quantity": 10, "per_share": 0.5, "amount": 5.0}
+                                        for s in (*DVS, "DVM", "DVL") if last >= "20261120"]
+           + [{"sleeve": "a", "symbol": "DVS", "ex_date": "20261120", "quantity": 10, "per_share": 0.5, "split_adjusted_quantity": 20, "amount": 10.0}
+              for _ in range(last >= "20261120")])
+        wl(r / "runs/orders.jsonl", [arr(s, x, c) for s, x, c in (
+            ("DVA", "20261118", 40.4), ("DVA", "20261119", 41.0), ("DVA", "20261120", 41.5), ("DVA", "20261123", 41.1), ("DVA", "20261124", 41.9),
+            ("DVF", "20261119", 41.0), ("DVB", "20261124", 41.9), ("DVM", "20261120", 41.5), ("DVS", "20261119", 82.0)) if x <= last])
+        if last >= "20261120":
+            look(r, "20261120", "a-0900", [("DVL", 10, 42.0)], "0900")
+        out = Path(d) / f"carry-dividend-{last}"
+        s = C.update("2026-11-24", r, out)
+        return {(x["D"], x["sym"]): x for x in rows(out / "positions.csv")} if s.startswith("carry: recorded") else s
+
+    V19, V20, V24 = dv_at("20261119"), dv_at("20261120"), dv_at("20261124")
+    gaps = lambda V, D, names: {s: round(float(V[(D, s)]["pnl_gap"]), 9) for s in names}
+    near = lambda V, D, names, x: all(abs(float(V[(D, s)]["pnl_gap"]) - x) < 1e-9 for s in names)
+    no30 = DVS[:4]
+    adj19 = ibkr(RAW, "20261124", ("20261120", 1, 0.5))["20261119"]
+    ok += [check("the night into a dividend's ex-date, no 30-minute bars, recorded the next morning: -7.00, whether k is the day's own or borrowed",
+                 near(V20, "20261120", no30, -7.0) and all(V20[("20261120", s)]["open_src"] == "daily_k" for s in no30), gaps(V20, "20261120", no30)),
+           check("the same night rebuilt from later files and orders", near(V24, "20261120", no30, -7.0), gaps(V24, "20261120", no30)),
+           check("the night into the session before the ex-date, recorded and rebuilt: +2.00, its open as it traded",
+                 all(near(V, "20261119", no30, 2.0) and abs(float(V[("20261119", s)]["O"]) - 41.2) < 1e-9 for V in (V19, V20, V24) for s in no30),
+                 [gaps(V, "20261119", no30) for V in (V19, V20, V24)]),
+           check("no bars at all: 19 Nov's close is 42.00 from the arrival (the dividend added back) and from the look (as it is)",
+                 all(float(V[("20261120", s)]["CP"]) == 42.0 and V[("20261120", s)]["close_src"] == "marks" for V in (V20, V24) for s in ("DVM", "DVL"))
+                 and near(V20, "20261120", ("DVM", "DVL"), 10 * (41.3 - 42.0)), [V20[("20261120", s)]["CP"] for s in ("DVM", "DVL")]),
+           check("a name with 30-minute bars keeps k = 09:30 bar / daily open and nothing else, to the last bit",
+                 V24[("20261120", "DV3")]["CP"] == str(adj19[1] * (41.2 / adj19[0])) and V24[("20261119", "DV3")]["O"] == str(adj19[0] * (41.2 / adj19[0]))
+                 and V24[("20261120", "DV3")]["open_src"] == "bars30", V24[("20261120", "DV3")]["CP"]),
+           check("a dividend booked after a later split: per_share is put back on the shares held at the close before",
+                 all(near(V, "20261120", ("DVS",), -14.0) for V in (V20, V24)) and near(V24, "20261123", ("DVS",), 20 * (41.5 - 41.1)),
+                 [gaps(V, "20261120", ("DVS",)) for V in (V20, V24)]),
+           check("no factor at all over a split: 2 x (312 - 309) = +6.00, and as traded before it: 617 - 616 = +1.00, also at 07:30 of the ex-date",
+                 all(near(V, "20261120", ("SP0",), 6.0) and V[("20261120", "SP0")]["q"] == "2" for V in (V20, V24))
+                 and all(near(V, "20261119", ("SP0",), 1.0) and float(V[("20261119", "SP0")]["CP"]) == 616.0 for V in (V19, V20, V24)),
+                 [gaps(V20, "20261120", ("SP0",)), *(gaps(V, "20261119", ("SP0",)) for V in (V19, V20, V24))])]
+
+    # BEP as it was: 0.392 a share ex 8 Dec 2026, the file's bars and the orders' arrival closes of the time. It traded at 34.49 at the
+    # close of 4 Dec, 34.19 and 34.52 on the 7th and 34.22 at the open of the 8th; IBKR gave the 7th's close as 34.13 on the 8th, 34.128
+    # rounded. 70 into the 7th: -21.00, and 60 into the 8th: -18.00 (rebuilt as -48.30 and +5.52 before).
+    rb = Path(d) / "bep"
+    DEC = {"20261203": (33.732542, 34.454253), "20261204": (34.513571, 34.098341), "20261207": (33.798, 34.128), "20261208": (34.22, 33.94), "20261209": (33.75, 34.12)}
+    for put in (daily, bars30):
+        put(rb, "SPY", {x: (500.0 + i, 501.0 + i) for i, x in enumerate(DEC)})
+    daily(rb, "BEP", DEC)
+    wj(rb / "runs/sleeves.json", {"a": {"start_cash": 30000.0, "start": "2026-11-30T00:35:00+00:00", "model": "base"}})
+    wl(rb / "runs/fills.jsonl", [fill("a", "BEP", "BOT", 70, 34.9, "20261204"), fill("a", "BEP", "SLD", 10, 34.3, "20261207")])
+    wl(rb / "runs/dividends.jsonl", [{"sleeve": "a", "symbol": "BEP", "ex_date": "20261208", "quantity": 60, "per_share": 0.392, "amount": 23.52}])
+    wl(rb / "runs/orders.jsonl", [arr("BEP", x, c) for x, c in (("20261203", 34.51), ("20261204", 34.85), ("20261207", 34.49), ("20261208", 34.13))])
+    PB = {x["D"]: x for x in C.record(rb, Path(d) / "carry-bep")[0]}
+    ok += [check("BEP over its dividend, rebuilt: -21.00 into 7 Dec and -18.00 into the 8th, every price the cent it traded at",
+                 all(abs(PB[D]["pnl_gap"] - x) < 1e-3 for D, x in (("20261207", -21.0), ("20261208", -18.0)))
+                 and [round(PB["20261208"][c], 5) for c in ("CP", "O", "C")] == [34.52, 34.22, 33.94], [PB[D]["pnl_gap"] for D in ("20261207", "20261208")])]
+
+    # Jan 2027 build: whole shares after a split, as the books. RVS: 1-for-10 ex 20 Nov, 4.00 at the close of the 19th, 41.00 at the
+    # open of the 20th. b holds 25: 2 carried into the 20th and half a share paid in cash (20.00); the 2 are sold, and nothing is
+    # carried on. c holds 25 and sells 5 at 17:30 on the 19th: 2 are left, and the gap leg (2.5 x (41 - 40)) and the outside leg
+    # (-0.5 x (41 - 41) - 1) add up to the value at the open less the value at the close. d buys 5 at 17:30: none is left.
+    r11 = Path(d) / "whole"
+    RAWR = dict(zip(NOV, [(3.9, 3.9), (3.95, 3.95), (4.0, 4.0), (41.0, 42.0), (43.0, 43.5), (44.0, 44.0)]))
+    for put in (daily, bars30):
+        put(r11, "SPY", {x: (500.0 + i, 501.0 + i) for i, x in enumerate(NOV)})
+    daily(r11, "RVS", ibkr(RAWR, "20261124", ("20261120", 0.1, 0.0)))
+    bars30(r11, "RVS", RAWR)
+    wj(r11 / "runs/sleeves.json", {s: {"start_cash": 30000.0, "start": "2026-11-16T12:00:00+00:00", "model": "base"} for s in "bcd"})
+    wl(r11 / "runs/fills.jsonl", [fill("b", "RVS", "BOT", 25, 3.9, "20261117"), fill("b", "RVS", "SLD", 2, 42.5, "20261120", "11:00:00"),
+                                  fill("c", "RVS", "BOT", 25, 3.9, "20261117"), fill("c", "RVS", "SLD", 5, 4.1, "20261119", "17:30:00"),
+                                  fill("d", "RVS", "BOT", 5, 4.1, "20261119", "17:30:00")])
+    wl(r11 / "runs/splits.jsonl", [{"symbol": "RVS", "ex_date": "20261120", "ratio": 0.1}])
+    for s in "bc":
+        look(r11, "20261120", f"{s}-0900", [("RVS", 2, 40.0)], "0900")
+        look(r11, "20261120", f"{s}-1530", [("RVS", 2, 42.0)] if s == "c" else [], "1530")
+    pr11, nr11 = C.record(r11, Path(d) / "carry-whole")
+    P11, N11 = {(x["sleeve"], x["D"]): x for x in pr11}, {(x["sleeve"], x["D"]): x for x in nr11}
+    v_b = 30000 - 25 * 3.9 - 1 + 0.5 * 40.0 + 2 * 42.5 - 1
+    b20, c20, d20 = N11[("b", "20261120")], N11[("c", "20261120")], N11[("d", "20261120")]
+    import paper                                       # its rule; paper opens no connection on import
+    ok += [check("25 shares through a 1-for-10: 2 are carried, gap 2 x (41 - 40), and the first look of the ex-date agrees",
+                 P11[("b", "20261120")]["q"] == 2 and abs(b20["gap_usd"] - 2.0) < 1e-9 and b20["first_look_ok"] is True, P11[("b", "20261120")]["q"]),
+           check("the 2 are sold: nothing is carried on, the half share is cash at the close before, and the last look agrees",
+                 ("b", "20261123") not in P11 and ("b", "20261124") not in P11 and abs(N11[("b", "20261123")]["value_P"] - v_b) < 1e-9
+                 and N11[("b", "20261123")]["last_look_ok"] is True, (N11[("b", "20261123")]["positions"], N11[("b", "20261123")]["value_P"], v_b)),
+           check("5 sold after the close on the eve go through the split with the 25: gap + outside leg = value at the open - value at the close",
+                 abs(c20["gap_usd"] + c20["outside_usd"] - (5 * 4.1 - 1 + 2 * 41.0 - 25 * 4.0)) < 1e-9 and c20["first_look_ok"] is True
+                 and P11[("c", "20261123")]["q"] == 2 and N11[("c", "20261123")]["last_look_ok"] is True, (c20["gap_usd"], c20["outside_usd"], P11[("c", "20261123")]["q"])),
+           check("5 bought after the close on the eve leave no share to carry", not any(k[0] == "d" for k in P11) and abs(d20["outside_usd"] + 1.0) < 1e-9
+                 and abs(N11[("d", "20261123")]["value_P"] - (30000 - 20.5 - 1 + 0.5 * 42.0)) < 1e-9, N11[("d", "20261123")]["value_P"]),
+           check("split_qty is paper.split_qty", all(C.split_qty(q, r)[0] == paper.split_qty(q, r)[0] and abs(C.split_qty(q, r)[1] - paper.split_qty(q, r)[1]) < 1e-12
+                                                     for q in (0, 1, 7, 25, 56, -7, -25) for r in (8, 3, 2, 1.5, 1.25, 0.1, 0.05, 1 / 3, 1 / 15)))]
+
     # the sessions: 09:30:00 to the close, both included; 13:00 on a half day, as live.HALF_DAYS
     import re
     import types
@@ -405,4 +641,41 @@ with tempfile.TemporaryDirectory() as d:
                  and no("20261126", "12:00:00") == ("20261127", True) and no("20261127", "09:29:59") == ("20261127", True)
                  and no("20261127", "09:30:00") == ("20261127", False) and no("20261127", "13:00:00") == ("20261127", False)
                  and no("20261127", "13:30:00") == ("20261130", True) and no("20261130", "17:00:00") == (None, True))]
+
+    # Jan 2027 build: a restart after a day's close (January's was planned for Thu 31 Dec, 17:10 ET; Fri 6 Nov stands in for it). The
+    # old e holds 10 LNG from 3 Nov and sold 7 DAY short on the 5th; on the 6th its stop sells the LNG and nothing buys the DAY back.
+    # The 6th is its last day, and the new e starts flat on Mon 9 Nov. h restarts at 12:00 on the 6th, in the session: its first day is
+    # the 6th, as before, and the old h ends on the 5th.
+    r12 = Path(d) / "evening"
+    for put in (daily, bars30):
+        for sym, x0 in (("SPY", 500.0), ("LNG", 100.0), ("DAY", 20.0)):
+            put(r12, sym, {x: (x0 + i, x0 + i + 1) for i, x in enumerate(DAYS)})
+    a12, m12 = r12 / "runs/archive/week1", {"start_cash": 30000.0, "start": "2026-11-01T12:00:00+00:00", "model": "base"}
+    wj(a12 / "sleeves.json", {"e": m12, "h": m12})
+    wl(a12 / "daily.jsonl", [{"date": f"{x[:4]}-{x[4:6]}-{x[6:]}", "sleeve": s} for x in DAYS[:5] for s in "eh"])
+    wl(a12 / "fills.jsonl", [fill("e", "LNG", "BOT", 10, 101.0, "20261103"), fill("e", "DAY", "SLD", 7, 23.0, "20261105"),
+                             fill("e", "LNG", "SLD", 10, 103.5, "20261106", "11:00:00"), fill("h", "LNG", "BOT", 10, 101.0, "20261103")])
+    wj(r12 / "runs/sleeves.json", {"e": {**m12, "start": "2026-11-06T22:10:00+00:00"}, "h": {**m12, "start": "2026-11-06T17:00:00+00:00"}})
+    wl(r12 / "runs/fills.jsonl", [fill("h", "LNG", "BOT", 3, 104.0, "20261106", "13:00:00")])
+    pr12, nr12 = C.record(r12, Path(d) / "carry-evening")
+    nights = lambda s: [(x["run"], x["D"][4:], x["positions"]) for x in nr12 if x["sleeve"] == s]
+    e6 = {x["sym"]: (x["q"], x["exited"]) for x in pr12 if x["sleeve"] == "e" and x["D"] == "20261106"}
+    # month_final's rule against this one, for a start at every half hour from 23 Nov to 4 Jan: weekends, holidays and half days
+    live_off = re.search(r"^HOLIDAYS = (\{[^}]*\})", (C.ROOT / "live.py").read_text(encoding="utf-8"), re.M).group(1)
+    trading = lambda x: x.weekday() < 5 and x.isoformat() not in eval(live_off)
+    sys.modules["live"] = types.SimpleNamespace(trading_day=trading)     # all that month_final takes from it here
+    import month_final
+    hour = [datetime(2026, 11, 23, tzinfo=C.ET) + timedelta(minutes=30 * i) for i in range(43 * 48)]
+    sess = sorted({f"{x:%Y%m%d}" for x in hour if trading(x.date())} | {"20270105"})
+    odd = [x.isoformat() for x in hour if C.first_session(x.isoformat(), sess) != f"{month_final.first_session(x.isoformat()):%Y%m%d}"]
+    ok += [check("restarted at 17:10: that day is the old run's last, with its stop and its short, and the new run starts flat on Monday",
+                 nights("e") == [("e/W4", "1103", 0), ("e/W4", "1104", 1), ("e/W4", "1105", 1), ("e/W4", "1106", 2), ("e/W5", "1110", 0)]
+                 and e6 == {"LNG": (10, 10), "DAY": (-7, 0)} and [x["value_P"] for x in nr12 if x["run"] == "e/W5"] == [30000.0], nights("e")),
+           check("restarted in the session: that day is the new run's first, as before",
+                 nights("h") == [("h/W4", "1103", 0), ("h/W4", "1104", 1), ("h/W4", "1105", 1), ("h/W4", "1109", 1), ("h/W4", "1110", 1)]
+                 and [x["q"] for x in pr12 if x["sleeve"] == "h"] == [10, 10, 3, 3], nights("h")),
+           check("a run's first day is month_final.first_session, for a start at every half hour from 23 Nov to 4 Jan", len(hour) == 2064 and not odd, odd[:3]),
+           check("a start after the last daily bar: the day itself, or the next one once it has closed",
+                 [C.first_session(x, ["20261230", "20261231"]) for x in ("2027-01-04T13:00:00+00:00", "2026-12-31T22:10:00+00:00", "2026-12-31T20:59:59+00:00")]
+                 == ["20270104", "20270101", "20261231"])]
 print("ALL OK" if all(ok) else "FAILED")

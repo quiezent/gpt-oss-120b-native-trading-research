@@ -30,7 +30,7 @@ class FakeGW:
     def bars(self, sym, duration, bar_size, what, rth):
         return [{"date": f"2026-08-{i % 28 + 1:02d}", "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1} for i in range(63)]
 
-    def news(self, sym, limit):
+    def news(self, sym, providers=None, limit=10):
         return []
 
     def article(self, provider, article_id):

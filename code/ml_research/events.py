@@ -1167,10 +1167,16 @@ def _submissions_live(cik, now, notes, sym):
     return None, "none"
 
 
+# IBKR's news feeds the desk reads, by name. Without names the framework asks every feed the account has, and since 25 Dec 2026
+# (IBKR's market data sharing) paper has the five Dow Jones ones too: MU's newest 20 were then 19 DJ-N and no Briefing.com. The
+# sleeves' news and this tool stay on the feeds they have had since October, until the Trading Model Researcher adds one.
+NEWS_PROVIDERS = "BRFG+BRFUPDN+DJNL"
+
+
 def _live_headlines(gw, sym, archive):
     if gw is not None and hasattr(gw, "news"):
         try:
-            rows = gw.news(sym, limit=10) or []
+            rows = gw.news(sym, providers=NEWS_PROVIDERS, limit=10) or []
             out = []
             for r in rows:
                 t = _epoch_utc(str(r["time"]).replace(" ", "T"))

@@ -16,7 +16,8 @@ them: D not listed, E listed with 18 remaining; never shown as neither), and g1'
 of B (shown as working with B still held, as it stood at the sync). Checks, for each
 sleeve's state: its position, its open-orders list, its "Since your last decision" lines, its gross and net and its marks
 agree (the Trading Model Researcher's three cases); the account line's clause counts only the name no sleeve holds; the
-sleeves' total counts the open's fills; and with the account line's read failing, the states are still caught up.
+sleeves' total counts the open's fills, also when the account's positions are not read (Jan 2027 build); and with the
+account line's read failing, the states are still caught up.
 
     python catch_up_test.py
 """
@@ -74,6 +75,7 @@ class FakeGW:
         self.opened, self.calls, self.lock = False, [], threading.RLock()
         self.d_filled = self.tp_filled = False
         self.d_at = self.tp_at = None
+        self.positions_ok = True
 
     def _log(self, what):
         self.calls.append(what)
@@ -109,6 +111,8 @@ class FakeGW:
 
     def positions(self):
         self._log("positions")
+        if not self.positions_ok:
+            raise TimeoutError("No reply from IB Gateway to the positions request within 5s")
         a = -300 if not self.opened else 0
         rows = [{"symbol": "R", "quantity": 10, "avg_cost": 6.0}]
         if a:
@@ -170,9 +174,9 @@ class FakeDT(live.datetime):                       # Tue 24 Nov 2026, 09:31:30 E
         return live.datetime(2026, 11, 24, 9, 31, 30, tzinfo=live.ET)
 
 
-def scenario(account_ok):
-    """One dry-run look on fresh ledgers. Returns what each sleeve's state was built from, the account info, the gateway's
-    calls, the syncs and the log."""
+def scenario(account_ok, positions_ok=True, fail_sync=None):
+    """One dry-run look on fresh ledgers; fail_sync: the number of the fill sync that raises. Returns what each sleeve's
+    state was built from, the account info, the gateway's calls, the syncs and the log."""
     tmp = Path(tempfile.mkdtemp())
     (tmp / "archive").mkdir()
     sleeves = {"g0": {"model": "m-g0", "start_cash": 30000, "start": "2026-11-23"},
@@ -185,10 +189,13 @@ def scenario(account_ok):
     (tmp / "looks.json").write_text(json.dumps({s: {"reported_exec": [f"e-{s}-0"], "reported_orders": []} for s in sleeves}),
                                     encoding="utf-8")
     gw, seen, lines, syncs = FakeGW(), {}, [], []
+    gw.positions_ok = positions_ok
     real_sync = paper.sync_fills
 
     def counting_sync(g):
         syncs.append(len(gw.calls))
+        if len(syncs) == fail_sync:
+            raise ConnectionError("executions timed out")
         return real_sync(g)
 
     def fake_state_text(world, data, d, header=None, live=None, book=False, cash_clause=False):
@@ -298,5 +305,24 @@ seen2, gw2, syncs2, lines2 = scenario(account_ok=False)
 per_sleeve(seen2, "account not read:")
 check("account not read: no clause (the account line's failure), and the states still caught up before each was built",
       "unheld" not in ((seen2.get("g0") or {}).get("account") or {}) and len(syncs2) == 4, (syncs2, (seen2.get("g0") or {}).get("account")))
+
+# Jan 2027 build: IBKR's account figures read, its positions() not (no reply within 5 s). The clause's sync comes after that
+# read, so the total, shown all the same, was from the books of the look's start: the shorts the open's stops had covered.
+WORLDS.clear()
+seen3, gw3, syncs3, lines3 = scenario(account_ok=True, positions_ok=False)
+per_sleeve(seen3, "positions not read:")
+acct3 = (seen3.get("g0") or {}).get("account") or {}
+check("positions not read: no clause, and the total still counts the open's fills (synced once more before it)",
+      acct3.get("unheld", 0) is None and abs((acct3.get("total") or 0) - want_total) < 1e-6 and len(syncs3) == 5
+      and gw3.calls.index("positions") < syncs3[1], (acct3, want_total, syncs3))
+check("positions not read: logged once, and no look lost", sum("positions no sleeve holds not computed" in m for m in lines3) == 1
+      and not any("no look" in m for m in lines3), lines3)
+WORLDS.clear()
+seen4, gw4, syncs4, lines4 = scenario(account_ok=True, positions_ok=False, fail_sync=2)
+per_sleeve(seen4, "positions not read, that sync failed too:")
+acct4 = (seen4.get("g0") or {}).get("account") or {}
+check("positions not read, that sync failed too: the total of the books so far (3 x 30,099), a log line, and the look goes on",
+      abs((acct4.get("total") or 0) - 3 * 30099.0) < 1e-6 and len(syncs4) == 5
+      and sum("not booked for the total" in m for m in lines4) == 1, (acct4, syncs4, lines4))
 print("ALL OK" if all(ok) else f"FAILED ({ok.count(False)})")
 sys.exit(0 if all(ok) else 1)

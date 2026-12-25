@@ -558,6 +558,10 @@ def refresh():
         log(f"rates: target {r['target']} as of {r['target_as_of']}, 3-month bill {r['bill3m']} as of {r['bill3m_as_of']}")
     except Exception as e:                              # noqa: BLE001 - ml_research.fred redacts the key
         log(f"rates fetch failed ({type(e).__name__}); the line keeps the last figures until they are {rates.STALE_DAYS} days old")
+    macro_check(datetime.now(ET))
+    from ml_research import keys
+    if not keys.get("SEC_CONTACT"):                     # www.sec.gov refuses a reader without a contact (22 Dec 2026)
+        log("SEC_CONTACT is not set: a new filing's text can't be opened in a look (its items are shown); lists and forecasts are not affected")
     if any(m.get("ml") for m in paper.sleeves().values()):
         import fetch_extra                              # inputs of the ML arm's cost and market-vol forecasts
         with gateway() as gw:
@@ -1032,12 +1036,22 @@ def last_day_of(meta):
 # The exit facts of 16 Dec 2026 (trader.render_account's exit_facts, trader.result_line), on every sleeve (Clayton, Sat 12
 # Dec: "Yes, build these five for Wednesday"). Rollback: TRADER_EXIT_FACTS=0 in the loop's environment.
 EXIT_FACTS = os.environ.get("TRADER_EXIT_FACTS", "1") != "0"
+# January 2027: the gpt-oss looks read a whole decision however it ends, ask once about an empty submit the loop opened, and keep
+# the call of a turn too long to keep (agent.LOOK_FIXES). Rollback: TRADER_LOOK_FIXES=0 in the loop's environment.
+LOOK_FIXES = os.environ.get("TRADER_LOOK_FIXES", "1") != "0"
 END_NOTICE_SESSIONS = 6    # Clayton, 30 Nov 2026: the sleeves are told "Thu 17 to Thu 24 Dec", the six sessions through last_day
+
+
+def end_notice_of(meta):
+    """sleeves.json "end_notice": on how many sessions the sleeve is told its end, last_day counted (1: on that day alone; 2:
+    from the session before). A whole number from 1 to 10; absent or anything else is END_NOTICE_SESSIONS (switch_bad says so)."""
+    v = meta.get("end_notice")
+    return v if type(v) is int and 1 <= v <= 10 else END_NOTICE_SESSIONS
 
 
 def end_told(meta, d):
     """Whether the sleeve's system text carries trader.end_text on day d: d is on or before its last_day and fewer than
-    END_NOTICE_SESSIONS sessions come after d through last_day (17 to 24 Dec 2026 for a last_day of 24 Dec). False
+    end_notice_of sessions come after d through last_day (17 to 24 Dec 2026 for a last_day of 24 Dec and 6). False
     without a last_day."""
     ld = last_day_of(meta)
     if ld is None or d > ld:
@@ -1046,14 +1060,14 @@ def end_told(meta, d):
     while x < ld:
         x += timedelta(days=1)
         n += trading_day(x)
-    return n < END_NOTICE_SESSIONS
+    return n < end_notice_of(meta)
 
 
-def told_before(last_day):
+def told_before(last_day, sessions=None):
     """The sessions before `last_day` on which its sleeve is told of it (end_told), in order: 17, 18, 21, 22 and 23 Dec 2026 for
-    24 Dec. The window trader.end_text names."""
+    24 Dec and `sessions` 6 (end_notice_of; None is END_NOTICE_SESSIONS); none for 1. The window trader.end_text names."""
     out, x = [], last_day
-    while len(out) < END_NOTICE_SESSIONS - 1:
+    while len(out) < (sessions or END_NOTICE_SESSIONS) - 1:
         x -= timedelta(days=1)
         if trading_day(x):
             out.append(x)
@@ -1144,6 +1158,9 @@ def switch_bad(meta):
     elif last_day_of(meta) is not None and not trading_day(last_day_of(meta)):
         out.append(f"last_day {meta['last_day']!r} is not a trading day: the end-date text names it, but no look "
                    f"that day says it is the last")
+    if "end_notice" in meta and end_notice_of(meta) != meta["end_notice"]:
+        out.append(f"end_notice {meta['end_notice']!r} is not used: a whole number of sessions from 1 to 10; the sleeve is told "
+                   f"its end on {END_NOTICE_SESSIONS}")
     if "system_block" in meta and system_block_of(meta) is None:
         out.append(f"system_block {meta['system_block']!r} is not used: a key of trader.SYSTEM_BLOCKS "
                    f"({sorted(trader.SYSTEM_BLOCKS) or 'none yet'}), on a text-B sleeve")
@@ -1538,6 +1555,7 @@ def record_look(now, name, meta, text, st, call, trace, notes, table_rows, dry_r
            "trained_base": trained_base_of(meta),   # 30 Nov: with "context" and "served_base", a fallback is countable
            "cadence": cadence_of(meta), "next_look": next_look_of(meta), "range_line": range_line_of(meta),
            "exit_facts": EXIT_FACTS and "result" in st,   # 16 Dec: whether the state was built with them
+           "look_fixes": LOOK_FIXES and forced_mode_of(meta) is not None,   # January: a gpt-oss look with agent.LOOK_FIXES' three
            "outside_hours": outside_hours_of(meta), "premarket": premarket_of(meta), "last_look_line": last_look_line_of(meta),
            "weekend_step": weekend_step_of(meta), "system_block": meta.get("system_block"),
            "system_sha": words_of(words)[0], "tools_sha": words_of(words)[1], "place_failed": place_failed}
@@ -1789,8 +1807,14 @@ def _look(dry_run=False, only=None):
             acct_link = link if link is not None else checks.Link(gw)   # account() and positions() on one connection
             acct_info = {"account": read_account(acct_link, gw), "sleeves": n_all}
             if acct_info["account"] is not None:    # no line figures, no clause; a failure leaves the clause out
-                acct_info["unheld"] = unheld_gross(acct_link, data, d, live, gw)   # books the fills since the look's
-            acct_info["total"] = sleeves_total(data, d, live)   # sync first (24 Nov), so the total counts them too
+                acct_info["unheld"] = unheld_gross(acct_link, data, d, live, gw)   # books the fills since the look's sync
+                if acct_info["unheld"] is None:     # Jan 2027 build: positions() was not read, and that sync comes after
+                    try:                            # it; the total is shown all the same, so the fills are booked here
+                        relink(gw, "look", force=True)      # (a failed read on client 10 itself drops its session)
+                        paper.sync_fills(gw)
+                    except Exception:               # noqa: BLE001 - the total then counts the fills booked so far
+                        log("account line: the fills since the look's sync not booked for the total: " + traceback.format_exc()[-200:])
+            acct_info["total"] = sleeves_total(data, d, live)   # after that sync (24 Nov), so the total counts them too
 
         # The 15-order line (8 Dec; the Trading Model Researcher's words of 7 Dec): one read of every client's open orders
         # on client 10, here, before any sleeve's state, so every sleeve of this look sees the same figures and the read's
@@ -1867,7 +1891,7 @@ def _look(dry_run=False, only=None):
                                         next_look=next_look_of(meta), outside_hours=outside_hours_of(meta),
                                         block=system_block_of(meta),
                                         end=(trader.end_text(last_day_of(meta), close_time(last_day_of(meta)),
-                                                             told_before(last_day_of(meta)), cadence_of(meta))
+                                                             told_before(last_day_of(meta), end_notice_of(meta)), cadence_of(meta))
                                              if end_told(meta, today) else None))
             if end_told(meta, today):           # for the reads (the record's state; rendered nowhere a model reads)
                 st["end_told"] = True
@@ -1896,8 +1920,9 @@ def _look(dry_run=False, only=None):
         # Gateway serializes each call itself) and the ledgers, which are read and rewritten whole (looks.json, notes.json,
         # memo.json) or appended (fills.jsonl, orders.jsonl). `ledger` is held to build a state, to place and to record.
         # `research` is held for each research call: it guards the tool modules' caches (tools, forecast, livenews,
-        # events) and writes no ledger, so a slow call (an SEC retry can wait about 20 minutes) delays only other
-        # research, never a placement. The sampling overlaps. Order: never take `ledger` while holding `research`.
+        # events) and writes no ledger, so a slow call delays only other research, never a placement (tools.run gives up
+        # on an SEC read after two tries, up to about a minute). The sampling overlaps. Order: never take `ledger` while
+        # holding `research`.
         ledger, research = threading.RLock(), threading.Lock()
         service = None
         if gptoss_jobs:
@@ -1949,7 +1974,7 @@ def _look(dry_run=False, only=None):
                                                                       submit_tool=submit_tool, checker=checker,
                                                                       max_calls=trader.max_calls_of(meta),
                                                                       forced_mode=forced_mode_of(meta), final_line=final_line_of(meta),
-                                                                      submit_room=agent.room_for(st),
+                                                                      submit_room=agent.room_for(st), fixes=LOOK_FIXES,
                                                                       context=look_ctx, book=st.get("book"))
                 if call and not dry_run:
                     with ledger:
@@ -2038,6 +2063,23 @@ def _look(dry_run=False, only=None):
             log("post-look fill sync failed: " + traceback.format_exc()[-300:])
 
 
+def half_day_closes(gw, day):
+    """{symbol: the official close of `day`, a half day} of SPY and every name a sleeve holds: IBKR's daily bar of regular
+    hours, as month_final.official reads it (Jan 2027 build). The record marks at quotes read from 16:15 on, which on a half
+    day are after-hours prices over three hours past the 13:00 close (27 Nov 2026: SPY 730.80, closed at 728.32). A name
+    whose bar was not read is left out, and logged: the record keeps its quote."""
+    out, bad = {}, []
+    for s in sorted({s for name in paper.sleeves() for s in paper.book(name)["positions"]} | {"SPY"}):
+        try:
+            out[s] = {str(b["date"])[:8]: b["close"] for b in gw.bars(s, duration="5 D", bar_size="1 day", what="TRADES", rth=True)
+                      if b.get("close")}[day.replace("-", "")]
+        except Exception as e:                      # noqa: BLE001 - one name never stops the record
+            bad.append(f"{s} ({type(e).__name__})")
+    if bad:
+        log(f"record: no official close of {day} for {', '.join(bad)}: marked at the 16:15 quote")
+    return out
+
+
 def record():
     today = datetime.now(ET).date().isoformat()
     with gateway() as gw:
@@ -2045,11 +2087,13 @@ def record():
         reconcile(gw)
         book_dividends(gw)                            # today's ex-dates are in today's bars by now
         acct = gw.account()
+        closes = half_day_closes(gw, today) if today in HALF_DAYS else {}
         rows = []
         for name, meta in paper.sleeves().items():
             b0 = paper.book(name)
             syms = sorted(set(b0["positions"]) | {"SPY"})
             quotes = {q["symbol"]: paper.mark(q) for q in gw.quotes(syms) if not q.get("error")}
+            quotes |= {s: closes[s] for s in syms if s in closes}      # a half day: the 13:00 close, not an after-hours quote
             b = paper.book(name, quotes)
             rows.append({"date": today, "sleeve": name, "model": b["model"], "nav": b["nav"], "cash": b["cash"],
                          "start_cash": b["start_cash"], "realized": b["realized"], "unrealized": b["unrealized"],
@@ -2074,6 +2118,37 @@ def record():
     macro_rebuild()                                   # the forecast macro line and every sleeve's tape read it
 
 
+MACRO_DATED = 45        # days: each of these reports comes monthly (GDP's estimates too), so one is always due within them
+
+
+def macro_undated(sched, today):
+    """The monthly reports a look's calendar line names that have no scheduled row within MACRO_DATED days of `today`."""
+    end = (today + timedelta(days=MACRO_DATED)).isoformat()
+    dated = {e["key"] for e in sched if today.isoformat() <= e["date"] <= end}
+    return [k for k in ("nfp", "cpi", "pce", "gdp", "ppi", "retail", "jolts", "ism_mfg", "ism_services") if k not in dated]
+
+
+def macro_disputed(cal):
+    """The reports whose coming days FRED and the agency give differently (macro_fetch.disputed, saved in the calendar file)."""
+    return "".join("; " + r["disputed"] for r in (cal["meta"].get("fred_report") or {}).values() if r.get("disputed"))
+
+
+def macro_check(now, cal=None):
+    """The 07:30 line on the calendar the day's looks read: when it was built, the reports without a coming date, and those on
+    whose date FRED and the agency differ. A failed evening build leaves the old file, whose looks would say that no release is
+    due (review, 22 Dec 2026). Never raises."""
+    try:
+        doc = json.loads((cal or MACRO_CAL).read_text(encoding="utf-8"))
+        built = str(doc["meta"].get("built_et") or "")[:16]
+        gone = macro_undated([e for e in doc["events"] if e.get("status") == "scheduled"], now.date())
+        days = (now.date() - date.fromisoformat(built[:10])).days if built else None
+        log(f"macro calendar in use: built {built.replace('T', ' ') or 'at an unknown time'} ET"
+            + (f"; OLD: {days} days, the evening rebuilds failed or did not run" if days is None or days > 4 else "")
+            + (f"; NO COMING DATE for {', '.join(gone)} in the next {MACRO_DATED} days" if gone else "") + macro_disputed(doc))
+    except Exception as e:                              # noqa: BLE001
+        log(f"macro calendar not read: {type(e).__name__}: {str(e)[:200]}; no look has a calendar line")
+
+
 def macro_rebuild():
     """Rebuild data/macro/calendar.json (ml_research/macro_fetch.py, a few minutes) after the record, so the next
     day's forecast macro line and tape have today's first-release values and any schedule change, and keep tonight's
@@ -2091,7 +2166,11 @@ def macro_rebuild():
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps({"built_et": cal["meta"].get("built_et"), "events": sched}, indent=1), encoding="utf-8")
         log(f"macro calendar rebuilt in {time.time() - t0:.0f}s: {len(cal['events'])} events, {len(sched)} scheduled "
-            f"saved to {out.name}")
+            f"saved to {out.name}{macro_disputed(cal)}")
+        gone = macro_undated(sched, datetime.now(ET).date())
+        if gone:
+            log(f"macro calendar: NO COMING DATE for {', '.join(gone)} in the next {MACRO_DATED} days: a look would be told that "
+                f"none is due (macro_fetch.AGENCY_DATES takes the agencies' own dates while FRED lists none)")
     except Exception as e:                              # noqa: BLE001
         log(f"macro calendar rebuild failed after {time.time() - t0:.0f}s: {type(e).__name__}: {str(e)[:300]}")
 
